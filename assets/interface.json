@@ -35,6 +35,7 @@
             "name": "Win32-Front",
             "label": "$controller_front_label",
             "type": "Win32",
+            "permission_required": true,
             "win32": {
                 "class_regex": "UnrealWindow",
                 "window_regex": "^\\s*(异环|NTE)\\s*$",
