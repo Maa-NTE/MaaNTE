@@ -31,9 +31,9 @@ from pathlib import Path
 # 可配置常量
 # ---------------------------------------------------------------------------
 
-MAA_FRAMEWORK_VERSION = "v5.16.1"
+MAA_FRAMEWORK_VERSION = "v6.0.0"
 MFAA_VERSION = "v2.12.1"
-MXU_VERSION = "v2.1.3"
+MXU_VERSION = "v2.12.3"
 PYTHON_VERSION_TARGET = "3.12.10"
 PYTHON_BUILD_STANDALONE_RELEASE_TAG = "20250409"
 
@@ -300,7 +300,7 @@ def step_download_mxu(os_arch):
 
     mxu_tag = "x86_64" if os_arch in ("AMD64", "x86_64") else "arm64"
     url = (
-        f"https://github.com/MistEO/MXU/releases/download/"
+        f"https://github.com/MaaXYZ/MXU/releases/download/"
         f"{MXU_VERSION}/MXU-win-{mxu_tag}-{MXU_VERSION}.zip"
     )
     zip_path = ROOT / f"mxu-{mxu_tag}.zip"
@@ -413,6 +413,19 @@ def step_install_mxu(python_exe, tag):
         if (INSTALL_MXU_DIR / "deps").exists():
             shutil.rmtree(INSTALL_MXU_DIR / "deps", ignore_errors=True)
         shutil.copytree(PYTHON_DEPS_DIR, INSTALL_MXU_DIR / "deps")
+
+    # 若嵌入式 Python 中已有 site-packages/maa/bin 且 maafw/ 已存在运行库，则去除重复 DLL
+    maa_bin_dir = INSTALL_MXU_DIR / "python" / "Lib" / "site-packages" / "maa" / "bin"
+    maafw_server_lib = INSTALL_MXU_DIR / "maafw" / (
+        "MaaAgentServer.dll"
+        if platform.system() == "Windows"
+        else "libMaaAgentServer.dylib"
+        if platform.system() == "Darwin"
+        else "libMaaAgentServer.so"
+    )
+    if maa_bin_dir.exists() and maafw_server_lib.is_file():
+        print("  移除 site-packages/maa/bin 重复运行库（由 MAAFW_BINARY_PATH 复用 maafw/）...")
+        shutil.rmtree(maa_bin_dir, ignore_errors=True)
 
 
 def step_copy_mfa():

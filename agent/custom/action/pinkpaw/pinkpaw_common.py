@@ -13,9 +13,9 @@ AUTO_RESIZE_CONFIG_NODE = "PinkPawHeist_AutoResizeGameWindowConfig"
 if sys.platform == "win32":
     try:
         try:
-            from agent.utils.win32_process import ensure_game_window_resolution
-        except ImportError:
             from utils.win32_process import ensure_game_window_resolution
+        except ImportError:
+            from agent.utils.win32_process import ensure_game_window_resolution
     except ImportError:
         ensure_game_window_resolution = None
 else:

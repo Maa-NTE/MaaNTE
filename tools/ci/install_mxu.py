@@ -28,13 +28,17 @@ def install_deps():
     """安装 MaaFramework 依赖到 maafw 目录（MXU 要求的目录结构）
 
     MXU 要求将 MaaFramework 的 bin 文件夹内容解压到 maafw 文件夹中。
-    参考: https://github.com/MistEO/MXU#依赖文件
+    参考: https://github.com/MaaXYZ/MXU#依赖文件
     """
+
+    maafw_dir = install_path / "maafw"
+    if maafw_dir.exists():
+        shutil.rmtree(maafw_dir)
 
     # MaaFramework 运行库 → maafw/
     shutil.copytree(
         working_dir / "deps" / "bin",
-        install_path / "maafw",
+        maafw_dir,
         ignore=shutil.ignore_patterns(
             "*MaaDbgControlUnit*",
             "*MaaThriftControlUnit*",
@@ -47,7 +51,7 @@ def install_deps():
     )
     shutil.copytree(
         working_dir / "deps" / "share" / "MaaAgentBinary",
-        install_path / "maafw" / "MaaAgentBinary",
+        maafw_dir / "MaaAgentBinary",
         dirs_exist_ok=True,
     )
 

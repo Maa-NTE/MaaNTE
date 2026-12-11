@@ -23,14 +23,14 @@ except ImportError:
     cv2 = None
 
 try:
-    from agent.custom.action.pinkpaw.pinkpaw_common import (
+    from .pinkpaw_common import (
         _get_auto_resize_game_window,
         _parse_bool,
         _parse_custom_action_param,
         ensure_game_window_resolution,
     )
 except ImportError:
-    from .pinkpaw_common import (
+    from agent.custom.action.pinkpaw.pinkpaw_common import (
         _get_auto_resize_game_window,
         _parse_bool,
         _parse_custom_action_param,
@@ -38,9 +38,9 @@ except ImportError:
     )
 
 try:
-    from agent.custom.action.pinkpaw.pinkpaw_reward_logger import notify_pinkpaw_reward
-except ImportError:
     from .pinkpaw_reward_logger import notify_pinkpaw_reward
+except ImportError:
+    from agent.custom.action.pinkpaw.pinkpaw_reward_logger import notify_pinkpaw_reward
 
 VK = {
     "w": 0x57,

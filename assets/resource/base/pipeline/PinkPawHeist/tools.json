@@ -130,7 +130,8 @@
         "action": {
             "type": "KeyDown",
             "param": {
-                "key": 0
+                "key": 0,
+                "auto_up": true
             }
         },
         "pre_delay": 0,

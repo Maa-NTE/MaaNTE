@@ -7,7 +7,7 @@ from maa.custom_action import CustomAction
 from maa.context import Context
 
 try:
-    from agent.custom.action.pinkpaw.pinkpaw_core3 import (
+    from .pinkpaw_core3 import (
         AbortException,
         DEFAULT_HEIGHT,
         DEFAULT_WIDTH,
@@ -16,7 +16,7 @@ try:
         _is_hit,
     )
 except ImportError:
-    from .pinkpaw_core3 import (
+    from agent.custom.action.pinkpaw.pinkpaw_core3 import (
         AbortException,
         DEFAULT_HEIGHT,
         DEFAULT_WIDTH,
@@ -26,12 +26,12 @@ except ImportError:
     )
 
 try:
-    from agent.custom.action.pinkpaw.pinkpaw_common import (
+    from .pinkpaw_common import (
         _parse_custom_action_param,
         ensure_game_window_resolution,
     )
 except ImportError:
-    from .pinkpaw_common import (
+    from agent.custom.action.pinkpaw.pinkpaw_common import (
         _parse_custom_action_param,
         ensure_game_window_resolution,
     )

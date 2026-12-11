@@ -4,28 +4,36 @@
     "json.schemas": [
         {
             "fileMatch": [
+                "/assets/resource/base/pipeline/**/*.json",
                 "/assets/resource/pipeline/**/*.json",
                 "/assets/resource_*/pipeline/**/*.json",
+                "/install/resource/base/pipeline/**/*.json",
                 "/install/resource/pipeline/**/*.json",
                 "/install/resource_*/pipeline/**/*.json",
+                "/install-mxu/resource/base/pipeline/**/*.json",
+                "/assets/resource/base/pipeline/**/*.jsonc",
                 "/assets/resource/pipeline/**/*.jsonc",
                 "/assets/resource_*/pipeline/**/*.jsonc",
+                "/install/resource/base/pipeline/**/*.jsonc",
                 "/install/resource/pipeline/**/*.jsonc",
-                "/install/resource_*/pipeline/**/*.jsonc"
+                "/install/resource_*/pipeline/**/*.jsonc",
+                "/install-mxu/resource/base/pipeline/**/*.jsonc"
             ],
             "url": "/deps/tools/pipeline.schema.json"
         },
         {
             "fileMatch": [
                 "/assets/interface.json",
-                "/install/interface.json"
+                "/install/interface.json",
+                "/install-mxu/interface.json"
             ],
             "url": "/deps/tools/interface.schema.json"
         },
         {
             "fileMatch": [
                 "/assets/resource/tasks/**/*.json",
-                "/install/resource/tasks/**/*.json"
+                "/install/resource/tasks/**/*.json",
+                "/install-mxu/resource/tasks/**/*.json"
             ],
             "url": "/deps/tools/interface_import.schema.json"
         },

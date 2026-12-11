@@ -261,6 +261,7 @@ def log_pi_environment() -> None:
         "PI_CLIENT_LANGUAGE",
         "PI_CLIENT_MAAFW_VERSION",
         "PI_VERSION",
+        "PI_USER_DATA_DIR",
         "PI_CONTROLLER",
         "PI_RESOURCE",
     ]
@@ -487,6 +488,29 @@ def _check_game_resolution():
 # region 核心业务
 # -----
 
+_DLL_DIR_HANDLES: list = []
+
+
+def _configure_maafw_binary_path() -> None:
+    """优先复用发行包根目录 maafw/ 中的 MaaFramework 运行库，避免与 site-packages/maa/bin 重复。"""
+    if os.environ.get("MAAFW_BINARY_PATH"):
+        logger.debug("MAAFW_BINARY_PATH 已预设: %s", os.environ["MAAFW_BINARY_PATH"])
+        return
+
+    if sys.platform.startswith("win"):
+        lib_name = "MaaAgentServer.dll"
+    elif sys.platform == "darwin":
+        lib_name = "libMaaAgentServer.dylib"
+    else:
+        lib_name = "libMaaAgentServer.so"
+
+    maafw_dir = (Path(project_root_dir) / "maafw").resolve()
+    if (maafw_dir / lib_name).is_file():
+        os.environ["MAAFW_BINARY_PATH"] = str(maafw_dir)
+        if hasattr(os, "add_dll_directory"):
+            _DLL_DIR_HANDLES.append(os.add_dll_directory(str(maafw_dir)))
+        logger.debug("已设置 MAAFW_BINARY_PATH=%s", maafw_dir)
+
 
 def agent(is_dev_mode=False):
     try:
@@ -513,6 +537,8 @@ def agent(is_dev_mode=False):
 
             change_console_level("DEBUG")
             logger.info("开发模式：日志等级已设置为DEBUG")
+
+        _configure_maafw_binary_path()
 
         from maa.agent.agent_server import AgentServer
         from maa.library import Library
