@@ -261,7 +261,6 @@ def log_pi_environment() -> None:
         "PI_CLIENT_LANGUAGE",
         "PI_CLIENT_MAAFW_VERSION",
         "PI_VERSION",
-        "PI_USER_DATA_DIR",
         "PI_CONTROLLER",
         "PI_RESOURCE",
     ]
@@ -491,12 +490,13 @@ def _check_game_resolution():
 _DLL_DIR_HANDLES: list = []
 
 
-def _configure_maafw_binary_path() -> None:
-    """优先复用发行包根目录 maafw/ 中的 MaaFramework 运行库，避免与 site-packages/maa/bin 重复。"""
-    if os.environ.get("MAAFW_BINARY_PATH"):
-        logger.debug("MAAFW_BINARY_PATH 已预设: %s", os.environ["MAAFW_BINARY_PATH"])
-        return
+def _register_dll_directory(directory: Path) -> None:
+    if hasattr(os, "add_dll_directory"):
+        _DLL_DIR_HANDLES.append(os.add_dll_directory(str(directory)))
 
+
+def _configure_maafw_binary_path() -> None:
+    """优先校验预设 MAAFW_BINARY_PATH，否则复用发行包根目录 maafw/ 中的运行库。"""
     if sys.platform.startswith("win"):
         lib_name = "MaaAgentServer.dll"
     elif sys.platform == "darwin":
@@ -504,12 +504,34 @@ def _configure_maafw_binary_path() -> None:
     else:
         lib_name = "libMaaAgentServer.so"
 
+    raw_configured = os.environ.get("MAAFW_BINARY_PATH")
+    configured = raw_configured.strip() if raw_configured else ""
+    if configured:
+        try:
+            configured_dir = Path(configured).expanduser().resolve()
+        except (OSError, RuntimeError, ValueError):
+            configured_dir = None
+
+        if configured_dir is not None and (configured_dir / lib_name).is_file():
+            os.environ["MAAFW_BINARY_PATH"] = str(configured_dir)
+            _register_dll_directory(configured_dir)
+            logger.debug("使用预设 MAAFW_BINARY_PATH 运行库目录")
+            return
+
+        logger.warning(
+            "预设 MAAFW_BINARY_PATH 无效或缺少 %s，将回退到默认运行库",
+            lib_name,
+        )
+
     maafw_dir = (Path(project_root_dir) / "maafw").resolve()
     if (maafw_dir / lib_name).is_file():
         os.environ["MAAFW_BINARY_PATH"] = str(maafw_dir)
-        if hasattr(os, "add_dll_directory"):
-            _DLL_DIR_HANDLES.append(os.add_dll_directory(str(maafw_dir)))
-        logger.debug("已设置 MAAFW_BINARY_PATH=%s", maafw_dir)
+        _register_dll_directory(maafw_dir)
+        logger.debug("已设置 MAAFW_BINARY_PATH 为内置 maafw 目录")
+        return
+
+    if raw_configured is not None:
+        os.environ.pop("MAAFW_BINARY_PATH", None)
 
 
 def agent(is_dev_mode=False):
