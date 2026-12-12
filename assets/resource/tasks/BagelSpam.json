@@ -130,7 +130,7 @@
                     "name": "llm_api_key",
                     "label": "$task_bagel_spam_option_llm_api_key_label",
                     "description": "$task_bagel_spam_option_llm_api_key_desc",
-                    "default": "",
+                    "password": true,
                     "pipeline_type": "string"
                 },
                 {

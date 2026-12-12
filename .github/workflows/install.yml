@@ -18,8 +18,8 @@ on:
   workflow_dispatch:
 
 env:
-  MAA_FRAMEWORK_VERSION: "v5.16.1"
-  MXU_VERSION: "v2.1.3"
+  MAA_FRAMEWORK_VERSION: "v6.0.0"
+  MXU_VERSION: "v2.12.3"
 
 permissions:
   contents: write
@@ -109,7 +109,7 @@ jobs:
         id: download_mxu
         uses: robinraju/release-downloader@v1
         with:
-          repository: MistEO/MXU
+          repository: MaaXYZ/MXU
           fileName: "MXU-win-${{ matrix.arch }}*"
           tag: ${{ env.MXU_VERSION }}
           out-file-path: "MXU"
@@ -230,6 +230,40 @@ jobs:
           echo "Removing deps directory to reduce package size..."
           rm -rf install-mxu/deps
           echo "Deps directory removed. Package size reduced by ~171MB."
+
+      - name: Deduplicate MaaFramework binaries in embedded Python
+        shell: bash
+        run: |
+          if [ ! -f "install-mxu/maafw/MaaAgentServer.dll" ]; then
+            echo "ERROR: install-mxu/maafw/MaaAgentServer.dll not found, refusing to remove site-packages/maa/bin."
+            exit 1
+          fi
+
+          if [ -d "install-mxu/python/Lib/site-packages/maa/bin" ]; then
+            echo "Removing duplicate MaaFramework binaries from site-packages/maa/bin..."
+            rm -rf install-mxu/python/Lib/site-packages/maa/bin
+          fi
+
+          echo "Verifying AgentServer loads MaaFramework from install-mxu/maafw via MAAFW_BINARY_PATH..."
+          ./install-mxu/python/python.exe - << 'PYEOF'
+          import os
+          from pathlib import Path
+
+          maafw_dir = (Path("install-mxu") / "maafw").resolve()
+          os.environ["MAAFW_BINARY_PATH"] = str(maafw_dir)
+          if hasattr(os, "add_dll_directory"):
+              os.add_dll_directory(str(maafw_dir))
+
+          from maa.agent.agent_server import AgentServer
+          from maa.library import Library
+
+          ver = Library.version()
+          print("Loaded MaaAgentServer from:", Library.agent_server_libpath)
+          print("MaaFramework version:", ver)
+          assert Library.agent_server_libpath is not None
+          assert Library.agent_server_libpath.resolve().parent == maafw_dir
+          assert ver.startswith("v6.0.0") or ver.startswith("6.0.0"), f"Unexpected version: {ver}"
+          PYEOF
 
       - uses: actions/upload-artifact@v4
         with:

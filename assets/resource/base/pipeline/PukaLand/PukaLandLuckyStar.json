@@ -387,5 +387,17 @@
             "[JumpBack]SceneLoadingType1",
             "[JumpBack]SceneLoadingType2"
         ]
+    },
+    "PukaLandLuckyStarStopTask": {
+        "desc": "幸运星达到设定对局次数，正常结束任务",
+        "recognition": {
+            "type": "DirectHit"
+        },
+        "action": {
+            "type": "StopTask"
+        },
+        "rate_limit": 0,
+        "pre_delay": 0,
+        "post_delay": 0
     }
 }

@@ -5,14 +5,14 @@ from maa.define import Status
 from datetime import datetime
 
 try:
-    from agent.custom.action.pinkpaw.pinkpaw_common import (
+    from .pinkpaw_common import (
         _get_auto_resize_game_window,
         _parse_bool,
         _parse_custom_action_param,
         ensure_game_window_resolution,
     )
 except ImportError:
-    from .pinkpaw_common import (
+    from agent.custom.action.pinkpaw.pinkpaw_common import (
         _get_auto_resize_game_window,
         _parse_bool,
         _parse_custom_action_param,
@@ -20,9 +20,9 @@ except ImportError:
     )
 
 try:
-    from agent.custom.action.pinkpaw.pinkpaw_reward_logger import notify_pinkpaw_reward
-except ImportError:
     from .pinkpaw_reward_logger import notify_pinkpaw_reward
+except ImportError:
+    from agent.custom.action.pinkpaw.pinkpaw_reward_logger import notify_pinkpaw_reward
 
 VK = {
     "W": 0x57,
@@ -1095,7 +1095,7 @@ class PinkPawHeistScheme2Action(CustomAction):
                 ah.delay(200)
             ah.delay(1500, check_reward=False)
             evac_result = ah.run_task("PinkPawHeist_EvacuateOnce")
-            if evac_result.status.succeeded:
+            if evac_result is not None and evac_result.status.succeeded:
                 ah.delay(REWARD_OCR_DELAY_MS, check_reward=False)
                 notify_pinkpaw_reward(ah.ctx, success=True)
                 ah.delay(POST_REWARD_DELAY_MS, check_reward=False)
@@ -1143,7 +1143,7 @@ class PinkPawHeistScheme2Action(CustomAction):
                     ah.delay(200)
                 ah.delay(1500, check_reward=False)
                 evac_result = ah.run_task("PinkPawHeist_EvacuateOnce")
-                if evac_result.status.succeeded:
+                if evac_result is not None and evac_result.status.succeeded:
                     ah.delay(REWARD_OCR_DELAY_MS, check_reward=False)
                     notify_pinkpaw_reward(ah.ctx, success=True)
                     ah.delay(POST_REWARD_DELAY_MS, check_reward=False)
@@ -1192,7 +1192,7 @@ class PinkPawHeistScheme2Action(CustomAction):
 
                     ah.delay(1500, check_reward=False)
                     evac_result = ah.run_task("PinkPawHeist_EvacuateOnce")
-                    if evac_result.status.succeeded:
+                    if evac_result is not None and evac_result.status.succeeded:
                         ah.delay(REWARD_OCR_DELAY_MS, check_reward=False)
                         notify_pinkpaw_reward(ah.ctx, success=True)
                         ah.delay(POST_REWARD_DELAY_MS, check_reward=False)

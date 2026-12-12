@@ -92,11 +92,11 @@ class AutoTetris(CustomAction):
             PrintT(context, "tetris.task_started", " | ".join(parts))
 
         if not use_all_vitality and _single_shot_done:
-            tasker.post_stop()
-            controller.post_key_down(27)
+            controller.post_key_down(27).wait()
             time.sleep(0.05)
-            controller.post_key_up(27)
-            return CustomAction.RunResult(success=False)
+            controller.post_key_up(27).wait()
+            context.override_next(argv.node_name, ["TetrisStopTask"])
+            return CustomAction.RunResult(success=True)
 
         player = TetrisGamePlayer()
         player.context = context
@@ -117,10 +117,10 @@ class AutoTetris(CustomAction):
             if _round_count >= _target_round:
                 _single_shot_done = True
                 PrintT(context, "tetris.task_done")
-                tasker.post_stop()
-                controller.post_key_down(27)
+                controller.post_key_down(27).wait()
                 time.sleep(0.05)
-                controller.post_key_up(27)
+                controller.post_key_up(27).wait()
+                context.override_next(argv.node_name, ["TetrisStopTask"])
                 return CustomAction.RunResult(success=True)
 
         return CustomAction.RunResult(success=True)

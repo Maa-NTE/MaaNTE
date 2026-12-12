@@ -5,14 +5,14 @@ from maa.define import Status
 from datetime import datetime
 
 try:
-    from agent.custom.action.pinkpaw.pinkpaw_common import (
+    from .pinkpaw_common import (
         _get_auto_resize_game_window,
         _parse_bool,
         _parse_custom_action_param,
         ensure_game_window_resolution,
     )
 except ImportError:
-    from .pinkpaw_common import (
+    from agent.custom.action.pinkpaw.pinkpaw_common import (
         _get_auto_resize_game_window,
         _parse_bool,
         _parse_custom_action_param,
@@ -38,10 +38,10 @@ VK = {
 
 
 def _is_hit(result) -> bool:
-    """检查识别节点是否命中（状态 == 成功 0）"""
+    """检查识别节点是否命中"""
     if result is None:
         return False
-    return result.status == 0  # 0 = MaaStatus.Success
+    return bool(result.status.succeeded)
 
 
 class ActionHelper:
@@ -536,7 +536,11 @@ class PinkPawHeistScheme1Action(CustomAction):
         ah.delay(1500)
 
         evac_result = ah.ctx.run_task("PinkPawHeist_EvacuateOnce")
-        if evac_result.status.succeeded:
+        if ah.ctx.tasker.stopping or (
+            evac_result is not None and getattr(evac_result.status, "cancelled", False)
+        ):
+            return CustomAction.RunResult(success=False)
+        if evac_result is not None and evac_result.status.succeeded:
             ah.delay(10000)
             # === 自适应等待：撤离成功后等待回到小吱旁边 ===
             self._wait_for_xiaozhi_adaptive(ah)

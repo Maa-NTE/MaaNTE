@@ -77,7 +77,7 @@ class LuckyStarRoundGate(CustomAction):
             #     _round_count,
             #     total_rounds,
             # )
-            context.tasker.post_stop()
+            context.override_next(argv.node_name, ["PukaLandLuckyStarStopTask"])
             return CustomAction.RunResult(success=True)
         elif _round_count == 1:
             next_nodes = ["PukaLandLuckyStarStart"]
@@ -105,7 +105,7 @@ class LuckyStarRetryOrFinish(CustomAction):
                 _round_count,
                 _total_rounds,
             )
-            context.tasker.post_stop()
+            context.override_next(argv.node_name, ["PukaLandLuckyStarStopTask"])
             return CustomAction.RunResult(success=True)
 
         if argv.reco_detail is None:

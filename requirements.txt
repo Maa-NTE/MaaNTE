@@ -1,4 +1,4 @@
-maafw==v5.16.1
+maafw==6.0.0
 loguru
 pillow
 pytz
