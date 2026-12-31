@@ -6,6 +6,7 @@
             "description": "沿路线自动传送、寻路并拾取目标点位内钱包（团三郎的恶作剧）等物品，路线数量持续增加。需要<span style='color:red'>分辨率1280*720</span>，在大世界界面或esc界面等多种界面都可以开始任务。<span style='color:red'>不保证每个点位一定成功，偶尔寻路失败是正常现象</span>。",
             "entry": "PickWalletStart",
             "controller": [
+                "Android",
                 "Win32-Front"
             ],
             "group": [

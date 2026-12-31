@@ -6,6 +6,7 @@
             "entry": "SyncCharacterAbilityCityAbilityEntrance",
             "description": "$task.SyncCharacterAbilityCityAbility.description",
             "controller": [
+                "Android",
                 "Win32-Front"
             ],
             "group": [

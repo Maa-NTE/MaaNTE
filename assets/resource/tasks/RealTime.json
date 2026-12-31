@@ -12,6 +12,7 @@
                 "RealTimeAutoTeleport"
             ],
             "controller": [
+                "Android",
                 "Win32-Front"
             ],
             "group": [

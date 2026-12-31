@@ -5,6 +5,7 @@
             "label": "$task_witch_divination_label",
             "description": "$task_witch_divination_desc",
             "controller": [
+                "Android",
                 "Win32-Front"
             ],
             "entry": "WitchDivinationEntrance"

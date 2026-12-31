@@ -1,0 +1,1048 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index ee8b355..a1900df 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -5,7 +5,6 @@ plugins {
+     id("maafw.agent.runtime")
+     alias(libs.plugins.kotlin.serialization)
+     alias(libs.plugins.ksp)
+-    alias(libs.plugins.androidx.baselineprofile)
+ }
+ 
+ android {
+@@ -36,12 +35,6 @@ android {
+     }
+ }
+ 
+-baselineProfile {
+-    // 落进 src/main 而不是 src/release：测量用的 benchmark 是另一个 build type，
+-    // 吃不到 src/release 的源集，不合并的话量出来会是「profile 毫无效果」
+-    mergeIntoMain = true
+-}
+-
+ dependencies {
+     compileOnly(project(":hidden-api"))
+     // 特权进程代码的单测要 mock 隐藏接口
+@@ -50,8 +43,6 @@ dependencies {
+     implementation(project(":annotation-api"))
+     ksp(project(":ksp-processor"))
+     implementation(project(":semi-icons"))
+-    // Baseline Profile 的生产者；采集用例在那个模块里
+-    baselineProfile(project(":macrobenchmark"))
+ 
+     // MIUI 上系统权限页的跳转差异大，自己拼 Intent 覆盖不全
+     implementation(libs.xx.permissions)
+@@ -109,6 +100,7 @@ dependencies {
+     implementation(libs.jakarta.activation.api)
+     // 前台模式控制层：拖拽/吸边/多屏/返回键拦截都在库里，自己写这几样是纯坑区
+     implementation(libs.floatingx)
++    implementation(libs.floatingx.compose)
+ 
+     testImplementation(libs.junit)
+     testImplementation(libs.mockk)
+@@ -120,5 +112,4 @@ dependencies {
+     debugImplementation(libs.androidx.ui.test.manifest)
+     // Perfetto 里把 slice 命名到 composable；只进 debug，release 不带
+     debugImplementation(libs.androidx.compose.runtime.tracing)
+-    debugImplementation(libs.androidx.tracing.perfetto.binary)
+ }
+diff --git a/app/src/main/java/com/aliothmoon/maafw/bridge/DriverClass.java b/app/src/main/java/com/aliothmoon/maafw/bridge/DriverClass.java
+index 4061e63..b9fe6cc 100644
+--- a/app/src/main/java/com/aliothmoon/maafw/bridge/DriverClass.java
++++ b/app/src/main/java/com/aliothmoon/maafw/bridge/DriverClass.java
+@@ -42,7 +42,11 @@ public final class DriverClass {
+         logTargetAppInfo(packageName, displayId, forceStop);
+         targetPackage = ActivityUtils.packageNameOf(packageName);
+         if (displayId == PrimaryDisplayManager.DISPLAY_ID) {
+-            return ActivityUtils.startApp(packageName, displayId, forceStop);
++            boolean ret = ActivityUtils.startApp(packageName, displayId, forceStop);
++            if (ret) {
++                TouchKeyMap.suppressFallbackFor(20_000);
++            }
++            return ret;
+         }
+         String target = ActivityUtils.packageNameOf(packageName);
+         boolean ret = ActivityUtils.startApp(packageName, displayId, forceStop, true);
+@@ -60,6 +64,9 @@ public final class DriverClass {
+         }
+         if (ret) {
+             awaitFirstFrame();
++            // Start the guard after the first frame, not when launch begins:
++            // cold starts can spend 15-20s on the black screen.
++            TouchKeyMap.suppressFallbackFor(20_000);
+             GameFpsMonitor.start(target);
+         }
+         return ret;
+diff --git a/app/src/main/java/com/aliothmoon/maafw/bridge/InputControlUtils.java b/app/src/main/java/com/aliothmoon/maafw/bridge/InputControlUtils.java
+index 5d270fb..5d0cbe8 100644
+--- a/app/src/main/java/com/aliothmoon/maafw/bridge/InputControlUtils.java
++++ b/app/src/main/java/com/aliothmoon/maafw/bridge/InputControlUtils.java
+@@ -252,29 +252,17 @@ public final class InputControlUtils {
+         return apply(TouchPointerSequence.Kind.Up, x, y, contact, displayId) == TouchResult.DELIVERED;
+     }
+ 
++    /**
++     * Desktop pipelines author key actions (WASD/F/Esc/...).  Android has no
++     * usable keyboard path, so every key is translated into a touch gesture on
++     * the virtual display by {@link TouchKeyMap}.
++     */
+     public static boolean keyDown(int keyCode, int displayId) {
+-        return injectKey(KeyEvent.ACTION_DOWN, keyCode, displayId,
+-                InputManager.INJECT_INPUT_EVENT_MODE_WAIT_FOR_FINISH);
++        return TouchKeyMap.onKeyDown(keyCode, displayId);
+     }
+ 
+     public static boolean keyUp(int keyCode, int displayId) {
+-        return injectKey(KeyEvent.ACTION_UP, keyCode, displayId, InputManager.INJECT_INPUT_EVENT_MODE_ASYNC);
+-    }
+-
+-    private static boolean injectKey(int action, int keyCode, int displayId, int mode) {
+-        long now = SystemClock.uptimeMillis();
+-        KeyEvent keyEvent = new KeyEvent(now, now, action, keyCode, 0);
+-
+-        if (!setDisplayId(keyEvent, displayId)) {
+-            logKeyFailure(keyEvent, displayId, mode, STAGE_SET_DISPLAY_ID, -1);
+-            return false;
+-        }
+-        long start = SystemClock.elapsedRealtimeNanos();
+-        boolean injected = getManager().injectInputEvent(keyEvent, mode);
+-        if (!injected) {
+-            logKeyFailure(keyEvent, displayId, mode, STAGE_INJECT, SystemClock.elapsedRealtimeNanos() - start);
+-        }
+-        return injected;
++        return TouchKeyMap.onKeyUp(keyCode, displayId);
+     }
+ 
+     /** 最后一个事件等目标窗口处理完才返回，紧接着的点击不能抢在文字送达之前；失败日志不带键码，能拼回原文 */
+@@ -331,17 +319,7 @@ public final class InputControlUtils {
+                 + displaySnapshot(displayId));
+     }
+ 
+-    private static void logKeyFailure(KeyEvent event, int displayId, int mode, String stage, long injectNanos) {
+-        Ln.w(TAG + ": key inject failed"
+-                + " stage=" + stage
+-                + " action=" + (event.getAction() == KeyEvent.ACTION_DOWN ? "DOWN" : "UP")
+-                + " keyCode=" + (isSensitiveInput() ? REDACTED : String.valueOf(event.getKeyCode()))
+-                + " displayId=" + displayId
+-                + " eventDisplayId=" + InputManager.getDisplayIdForLog(event)
+-                + " mode=" + injectModeName(mode)
+-                + elapsedSuffix(injectNanos)
+-                + displaySnapshot(displayId));
+-    }
++    
+ 
+     /**
+      * contact 是调用方的手指编号，pointerId 是发给系统的编号，两者已解耦，都要打出来
+diff --git a/app/src/main/java/com/aliothmoon/maafw/bridge/TouchKeyMap.java b/app/src/main/java/com/aliothmoon/maafw/bridge/TouchKeyMap.java
+new file mode 100644
+index 0000000..b91134c
+--- /dev/null
++++ b/app/src/main/java/com/aliothmoon/maafw/bridge/TouchKeyMap.java
+@@ -0,0 +1,628 @@
++package com.aliothmoon.maafw.bridge;
++
++import android.view.KeyEvent;
++
++import com.aliothmoon.maafw.remote.internal.PrimaryDisplayManager;
++import com.aliothmoon.maafw.remote.internal.VirtualDisplayManager;
++
++/**
++ * Translates desktop key actions into Android touch gestures.
++ *
++ * <p>The Android client has no usable keyboard path: injecting key events does
++ * not reach the game, and even if it did the mobile UI is driven by touch.  All
++ * {@code ClickKey}/{@code KeyDown}/{@code KeyUp} actions therefore land here and
++ * become taps or joystick drags.
++ *
++ * <p>Coordinates below are in the PI's 1280x720 baseline.  Unlike pipeline
++ * Click/Swipe actions, key actions bypass MaaFramework's viewport scaling, so
++ * direct injection scales them to the active display's touch resolution
++ * (foreground primary display or background virtual display preset).
++ *
++ * <p>Input classification (do not mix these up):
++ * <ul>
++ *   <li>Point / absolute target moves (OCR box, Click target, Alt+Click) are
++ *       short taps: {@link #tapDown}/{@link #tapUp} at the target point.</li>
++ *   <li>Camera / view relative movement has no key equivalent.  It is handled
++ *       in Python by {@code Common.utils.look_relative()}, which drags one
++ *       finger at (640,360) with contact 7.  A key has no dx/dy, so it must
++ *       never be translated into a camera drag here.</li>
++ *   <li>W/A/S/D and the D-pad are the floating joystick, not a tap.</li>
++ *   <li>KeyDown + KeyUp naturally covers long press: the touch is held between
++ *       the two events (minimum 55ms in {@link #tapUp}).</li>
++ * </ul>
++ */
++public final class TouchKeyMap {
++    private TouchKeyMap() {
++    }
++
++    // 1280x720 virtual display, matching the PI's coordinate baseline.
++    private static final int JOY_CENTER_X = 220;
++    private static final int JOY_CENTER_Y = 570;
++    private static final int JOY_RADIUS = 90;
++    private static final int JOY_CONTACT = 0;
++
++    // Rhythm lanes: same fractions as agent/custom/action/rhythm's
++    // rhythm_config.json (center_x_frac, judge_line_y_frac).
++    private static final int[] LANE_X = {288, 520, 763, 987};
++    private static final int LANE_Y = 562;
++    private static final int LANE_CONTACT_BASE = 1;
++
++    // Special mode markers sent by the rhythm custom action through
++    // post_key_down/up.  They never reach the game.
++    private static final int MODE_WORLD = 0;
++    private static final int MODE_RHYTHM = 1;
++    private static final int MODE_RHYTHM_MARKER = 250;
++    private static final int MODE_WORLD_MARKER = 251;
++    private static final long RHYTHM_MODE_TIMEOUT_MS = 15 * 60 * 1000L;
++
++    // Fishing mode markers sent by the AutoFish action.  Phase 1 uses F for
++    // the hook button; phase 2 holds A/D on the two large left/right buttons.
++    private static final int MODE_FISHING_PHASE1 = 2;
++    private static final int MODE_FISHING_PHASE2 = 3;
++    private static final int FISH_PHASE1_MARKER = 252;
++    private static final int FISH_PHASE2_MARKER = 254;
++    private static final int FISH_WORLD_MARKER = 253;
++    private static final long FISH_MODE_TIMEOUT_MS = 10 * 60 * 1000L;
++    private static final int FISH_HOOK_X = 1158;
++    private static final int FISH_HOOK_Y = 640;
++    private static final int FISH_BAIT_X = 1035;
++    private static final int FISH_BAIT_Y = 650;
++    private static final int FISH_SHOP_X = 902;
++    private static final int FISH_SHOP_Y = 650;
++    private static final int FISH_LEFT_X = 177;
++    private static final int FISH_LEFT_Y = 583;
++    private static final int FISH_RIGHT_X = 1100;
++    private static final int FISH_RIGHT_Y = 583;
++    private static final int FISH_LEFT_CONTACT = 5;
++    private static final int FISH_RIGHT_CONTACT = 6;
++
++    private static final int TAP_CONTACT_BASE = 8;
++    private static final int MAX_TAP_CONTACTS = TouchPointerSequence.MAX_CONTACTS - TAP_CONTACT_BASE;
++
++    // Key codes are Windows VK values used by the desktop pipelines.
++    private static final int VK_LBUTTON = 0x01;
++    private static final int VK_RBUTTON = 0x02;
++    private static final int VK_SHIFT = 0x10;
++    private static final int VK_LSHIFT = 0xA0;
++    private static final int VK_RSHIFT = 0xA1;
++    private static final int VK_ESCAPE = 0x1B;
++    private static final int VK_SPACE = 0x20;
++    private static final int VK_RETURN = 0x0D;
++    private static final int VK_LEFT = 0x25;
++    private static final int VK_UP = 0x26;
++    private static final int VK_RIGHT = 0x27;
++    private static final int VK_DOWN = 0x28;
++    private static final int VK_F = 0x46;
++    private static final int VK_E = 0x45;
++    private static final int VK_Q = 0x51;
++    private static final int VK_M = 0x4D;
++    private static final int VK_J = 0x4A;
++    private static final int VK_T = 0x54;
++    private static final int VK_R = 0x52;
++    private static final int VK_G = 0x47;
++    private static final int VK_B = 0x42;
++    private static final int VK_C = 0x43;
++    private static final int VK_A = 0x41;
++    private static final int VK_D = 0x44;
++    private static final int VK_S = 0x53;
++    private static final int VK_W = 0x57;
++    private static final int VK_DELETE = 0x2E;
++    private static final int VK_4 = 0x34;
++    private static final int VK_F1 = 0x70;
++    private static final int VK_F2 = 0x71;
++    private static final int VK_F3 = 0x72;
++    private static final int VK_F4 = 0x73;
++    private static final int VK_F5 = 0x74;
++
++    private static final int[] DIR_UP = {0, -1};
++    private static final int[] DIR_DOWN = {0, 1};
++    private static final int[] DIR_LEFT = {-1, 0};
++    private static final int[] DIR_RIGHT = {1, 0};
++
++    private static final int BASE_WIDTH = 1280;
++    private static final int BASE_HEIGHT = 720;
++
++    /** Touch resolution of the display being driven, in the same space as the controller. */
++    private static int[] touchResolution(int displayId) {
++        if (displayId == PrimaryDisplayManager.DISPLAY_ID) {
++            kotlin.Pair<Integer, Integer> size = PrimaryDisplayManager.INSTANCE.getCaptureSize();
++            if (size != null) {
++                Integer w = size.getFirst();
++                Integer h = size.getSecond();
++                if (w != null && h != null && w > 0 && h > 0) {
++                    return new int[]{w, h};
++                }
++            }
++        } else {
++            VirtualDisplayManager.DisplayConfig cfg = VirtualDisplayManager.INSTANCE.getConfig();
++            if (cfg != null && cfg.getWidth() > 0 && cfg.getHeight() > 0) {
++                return new int[]{cfg.getWidth(), cfg.getHeight()};
++            }
++        }
++        return new int[]{BASE_WIDTH, BASE_HEIGHT};
++    }
++
++    private static int scaleCoord(int value, int base, int actual) {
++        return Math.round(value * actual / (float) base);
++    }
++
++    private static InputControlUtils.TouchResult inputDown(int x, int y, int contact, int displayId) {
++        int[] size = touchResolution(displayId);
++        return InputControlUtils.down(
++                scaleCoord(x, BASE_WIDTH, size[0]),
++                scaleCoord(y, BASE_HEIGHT, size[1]),
++                contact,
++                displayId);
++    }
++
++    private static boolean inputMove(int x, int y, int contact, int displayId) {
++        int[] size = touchResolution(displayId);
++        return InputControlUtils.move(
++                scaleCoord(x, BASE_WIDTH, size[0]),
++                scaleCoord(y, BASE_HEIGHT, size[1]),
++                contact,
++                displayId);
++    }
++
++    private static boolean inputUp(int x, int y, int contact, int displayId) {
++        int[] size = touchResolution(displayId);
++        return InputControlUtils.up(
++                scaleCoord(x, BASE_WIDTH, size[0]),
++                scaleCoord(y, BASE_HEIGHT, size[1]),
++                contact,
++                displayId);
++    }
++
++    private static boolean joystickActive;
++    private static int joystickDisplayId;
++    private static boolean upPressed;
++    private static boolean downPressed;
++    private static boolean leftPressed;
++    private static boolean rightPressed;
++    private static int lastJoyX = JOY_CENTER_X;
++    private static int lastJoyY = JOY_CENTER_Y;
++
++    private static boolean[] laneDown = new boolean[4];
++    private static int laneDisplayId;
++
++    private static int mode = MODE_WORLD;
++    private static long rhythmModeUntil;
++    private static boolean fishLeftDown;
++    private static boolean fishRightDown;
++    private static int fishDisplayId;
++    private static long fishingModeUntil;
++
++    /**
++     * After StartApp, the pipeline's SceneAnyEnterWorld sees a black/logo
++     * screen before any OCR node can match and fires the Esc fallback.  Keep
++     * that fallback quiet for the initial launch window.
++     */
++    private static volatile long fallbackSuppressUntil;
++
++    public static void suppressFallbackFor(long millis) {
++        long until = System.currentTimeMillis() + millis;
++        if (until > fallbackSuppressUntil) {
++            fallbackSuppressUntil = until;
++        }
++    }
++
++    /** Per-key tap state so simultaneous keyDown/keyUp pairs do not collide. */
++    private static final class TapState {
++        int contact;
++        int x;
++        int y;
++        long downAt;
++    }
++
++    private static final TapState[] TAP_STATES = new TapState[256];
++
++    static {
++        for (int i = 0; i < TAP_STATES.length; i++) {
++            TAP_STATES[i] = new TapState();
++        }
++    }
++
++    public static synchronized boolean onKeyDown(int keyCode, int displayId) {
++        if (keyCode == MODE_RHYTHM_MARKER) {
++            mode = MODE_RHYTHM;
++            rhythmModeUntil = System.currentTimeMillis() + RHYTHM_MODE_TIMEOUT_MS;
++            return true;
++        }
++        if (keyCode == MODE_WORLD_MARKER) {
++            mode = MODE_WORLD;
++            rhythmModeUntil = 0;
++            releaseAllRhythmLanes(displayId);
++            return true;
++        }
++        if (keyCode == FISH_PHASE1_MARKER) {
++            mode = MODE_FISHING_PHASE1;
++            fishingModeUntil = System.currentTimeMillis() + FISH_MODE_TIMEOUT_MS;
++            releaseFishContacts(displayId);
++            return true;
++        }
++        if (keyCode == FISH_PHASE2_MARKER) {
++            mode = MODE_FISHING_PHASE2;
++            fishingModeUntil = System.currentTimeMillis() + FISH_MODE_TIMEOUT_MS;
++            releaseFishContacts(displayId);
++            return true;
++        }
++        if (keyCode == FISH_WORLD_MARKER) {
++            mode = MODE_WORLD;
++            fishingModeUntil = 0;
++            releaseFishContacts(displayId);
++            return true;
++        }
++        if (mode == MODE_RHYTHM && System.currentTimeMillis() > rhythmModeUntil) {
++            releaseAllRhythmLanes(0);
++            mode = MODE_WORLD;
++        }
++        if ((mode == MODE_FISHING_PHASE1 || mode == MODE_FISHING_PHASE2)
++                && System.currentTimeMillis() > fishingModeUntil) {
++            releaseFishContacts(displayId);
++            mode = MODE_WORLD;
++        }
++
++        if (mode == MODE_FISHING_PHASE1) {
++            int[] fishPoint = fishPhase1Point(keyCode);
++            if (fishPoint != null) {
++                return tapDown(keyCode, fishPoint[0], fishPoint[1], displayId);
++            }
++            return true;
++        }
++        if (mode == MODE_FISHING_PHASE2) {
++            if (keyCode == VK_A) {
++                if (!fishLeftDown) {
++                    fishLeftDown = true;
++                    fishDisplayId = displayId;
++                    inputDown(FISH_LEFT_X, FISH_LEFT_Y,
++                            FISH_LEFT_CONTACT, displayId);
++                }
++                return true;
++            }
++            if (keyCode == VK_D) {
++                if (!fishRightDown) {
++                    fishRightDown = true;
++                    fishDisplayId = displayId;
++                    inputDown(FISH_RIGHT_X, FISH_RIGHT_Y,
++                            FISH_RIGHT_CONTACT, displayId);
++                }
++                return true;
++            }
++            if (keyCode == VK_ESCAPE) {
++                return tapDown(keyCode, 1219, 44, displayId);
++            }
++            return true;
++        }
++
++        if (isModifier(keyCode) || keyCode == VK_DELETE) {
++            return true;
++        }
++
++        if (mode == MODE_RHYTHM) {
++            int lane = rhythmLane(keyCode);
++            if (lane >= 0) {
++                if (!laneDown[lane]) {
++                    laneDown[lane] = true;
++                    laneDisplayId = displayId;
++                    inputDown(LANE_X[lane], LANE_Y,
++                            LANE_CONTACT_BASE + lane, displayId);
++                }
++                return true;
++            }
++        }
++
++        int[] dir = direction(keyCode);
++        if (dir != null) {
++            setJoystickDirection(keyCode, true);
++            updateJoystick(displayId);
++            return true;
++        }
++
++        int[] point = tapPoint(keyCode);
++        if (point == null) {
++            // Not a key the mobile UI exposes; consume it rather than sending
++            // a keyboard event the game would ignore.
++            return true;
++        }
++        return tapDown(keyCode, point[0], point[1], displayId);
++    }
++
++    public static synchronized boolean onKeyUp(int keyCode, int displayId) {
++        if (keyCode == MODE_RHYTHM_MARKER || keyCode == MODE_WORLD_MARKER) {
++            return true;
++        }
++        if (keyCode == FISH_PHASE1_MARKER || keyCode == FISH_PHASE2_MARKER) {
++            return true;
++        }
++        if (keyCode == FISH_WORLD_MARKER) {
++            releaseFishContacts(displayId);
++            return true;
++        }
++        if (mode == MODE_FISHING_PHASE1) {
++            int[] fishPoint = fishPhase1Point(keyCode);
++            if (fishPoint != null) {
++                return tapUp(keyCode, fishPoint[0], fishPoint[1], displayId);
++            }
++            return true;
++        }
++        if (mode == MODE_FISHING_PHASE2) {
++            if (keyCode == VK_A) {
++                if (fishLeftDown) {
++                    fishLeftDown = false;
++                    inputUp(FISH_LEFT_X, FISH_LEFT_Y,
++                            FISH_LEFT_CONTACT, fishDisplayId);
++                }
++                return true;
++            }
++            if (keyCode == VK_D) {
++                if (fishRightDown) {
++                    fishRightDown = false;
++                    inputUp(FISH_RIGHT_X, FISH_RIGHT_Y,
++                            FISH_RIGHT_CONTACT, fishDisplayId);
++                }
++                return true;
++            }
++            if (keyCode == VK_ESCAPE) {
++                return tapUp(keyCode, 1219, 44, displayId);
++            }
++            return true;
++        }
++        if (mode == MODE_RHYTHM) {
++            int lane = rhythmLane(keyCode);
++            if (lane >= 0) {
++                if (laneDown[lane]) {
++                    laneDown[lane] = false;
++                    inputUp(LANE_X[lane], LANE_Y,
++                            LANE_CONTACT_BASE + lane, laneDisplayId);
++                }
++                return true;
++            }
++        }
++
++        int[] dir = direction(keyCode);
++        if (dir != null) {
++            setJoystickDirection(keyCode, false);
++            updateJoystick(displayId);
++            return true;
++        }
++
++        int[] point = tapPoint(keyCode);
++        if (point == null) {
++            return true;
++        }
++        return tapUp(keyCode, point[0], point[1], displayId);
++    }
++
++    private static boolean tapDown(int keyCode, int x, int y, int displayId) {
++        if (keyCode < 0 || keyCode >= TAP_STATES.length) {
++            return true;
++        }
++        TapState state = TAP_STATES[keyCode];
++        state.x = x;
++        state.y = y;
++        state.downAt = System.currentTimeMillis();
++        state.contact = TAP_CONTACT_BASE + (keyCode % MAX_TAP_CONTACTS);
++        return inputDown(x, y, state.contact, displayId)
++                == InputControlUtils.TouchResult.DELIVERED;
++    }
++
++    private static boolean tapUp(int keyCode, int x, int y, int displayId) {
++        if (keyCode < 0 || keyCode >= TAP_STATES.length) {
++            return true;
++        }
++        TapState state = TAP_STATES[keyCode];
++        // A down/up pair from ClickKey is often only a few milliseconds apart;
++        // the game's mobile UI needs a short press to register.
++        long held = System.currentTimeMillis() - state.downAt;
++        if (held < 55) {
++            try {
++                Thread.sleep(55 - held);
++            } catch (InterruptedException e) {
++                Thread.currentThread().interrupt();
++            }
++        }
++        return inputUp(x, y, state.contact, displayId);
++    }
++
++    private static void setJoystickDirection(int keyCode, boolean pressed) {
++        switch (keyCode) {
++            case VK_W:
++            case VK_UP:
++            case KeyEvent.KEYCODE_DPAD_UP:
++                upPressed = pressed;
++                break;
++            case VK_S:
++            case VK_DOWN:
++            case KeyEvent.KEYCODE_DPAD_DOWN:
++                downPressed = pressed;
++                break;
++            case VK_A:
++            case VK_LEFT:
++            case KeyEvent.KEYCODE_DPAD_LEFT:
++                leftPressed = pressed;
++                break;
++            case VK_D:
++            case VK_RIGHT:
++            case KeyEvent.KEYCODE_DPAD_RIGHT:
++                rightPressed = pressed;
++                break;
++            default:
++                break;
++        }
++    }
++
++    private static void updateJoystick(int displayId) {
++        boolean any = upPressed || downPressed || leftPressed || rightPressed;
++        if (!any) {
++            if (joystickActive) {
++                inputUp(lastJoyX, lastJoyY, JOY_CONTACT, joystickDisplayId);
++                joystickActive = false;
++            }
++            return;
++        }
++
++        int dx = (rightPressed ? 1 : 0) - (leftPressed ? 1 : 0);
++        int dy = (downPressed ? 1 : 0) - (upPressed ? 1 : 0);
++        double length = Math.hypot(dx, dy);
++        int x = JOY_CENTER_X + (int) Math.round(dx / length * JOY_RADIUS);
++        int y = JOY_CENTER_Y + (int) Math.round(dy / length * JOY_RADIUS);
++
++        if (!joystickActive) {
++            // The mobile game uses a floating joystick: it appears where the
++            // finger goes down, so start at the base and drag to the direction.
++            joystickDisplayId = displayId;
++            inputDown(JOY_CENTER_X, JOY_CENTER_Y, JOY_CONTACT, displayId);
++            joystickActive = true;
++        }
++        inputMove(x, y, JOY_CONTACT, joystickDisplayId);
++        lastJoyX = x;
++        lastJoyY = y;
++    }
++
++    private static void releaseAllRhythmLanes(int displayId) {
++        for (int i = 0; i < laneDown.length; i++) {
++            if (laneDown[i]) {
++                laneDown[i] = false;
++                inputUp(LANE_X[i], LANE_Y, LANE_CONTACT_BASE + i,
++                        laneDisplayId != 0 ? laneDisplayId : displayId);
++            }
++        }
++    }
++
++    private static boolean isModifier(int keyCode) {
++        // Shift is the mobile dodge button, not a modifier.
++        return keyCode == 0x11 || keyCode == 0x12
++                || keyCode == 0xA2 || keyCode == 0xA3
++                || keyCode == 0xA4 || keyCode == 0xA5;
++    }
++
++    private static int rhythmLane(int keyCode) {
++        switch (keyCode) {
++            case VK_D:
++                return 0;
++            case VK_F:
++                return 1;
++            case 0x4A: // J
++                return 2;
++            case 0x4B: // K
++                return 3;
++            default:
++                return -1;
++        }
++    }
++
++    private static int[] direction(int keyCode) {
++        switch (keyCode) {
++            case VK_W:
++            case VK_UP:
++            case KeyEvent.KEYCODE_DPAD_UP:
++                return DIR_UP;
++            case VK_S:
++            case VK_DOWN:
++            case KeyEvent.KEYCODE_DPAD_DOWN:
++                return DIR_DOWN;
++            case VK_A:
++            case VK_LEFT:
++            case KeyEvent.KEYCODE_DPAD_LEFT:
++                return DIR_LEFT;
++            case VK_D:
++            case VK_RIGHT:
++            case KeyEvent.KEYCODE_DPAD_RIGHT:
++                return DIR_RIGHT;
++            default:
++                return null;
++        }
++    }
++
++    private static int[] fishPhase1Point(int keyCode) {
++        switch (keyCode) {
++            case VK_F:      // hook / start fishing button
++                return new int[]{FISH_HOOK_X, FISH_HOOK_Y};
++            case VK_E:      // change bait
++                return new int[]{FISH_BAIT_X, FISH_BAIT_Y};
++            case VK_R:      // tackle shop
++                return new int[]{FISH_SHOP_X, FISH_SHOP_Y};
++            case VK_ESCAPE: // default close
++                return new int[]{1219, 44};
++            default:
++                return null;
++        }
++    }
++
++    private static void releaseFishContacts(int displayId) {
++        int d = displayId != 0 ? displayId : fishDisplayId;
++        if (fishLeftDown) {
++            inputUp(FISH_LEFT_X, FISH_LEFT_Y, FISH_LEFT_CONTACT, d);
++            fishLeftDown = false;
++        }
++        if (fishRightDown) {
++            inputUp(FISH_RIGHT_X, FISH_RIGHT_Y, FISH_RIGHT_CONTACT, d);
++            fishRightDown = false;
++        }
++    }
++
++    private static int[] tapPoint(int keyCode) {
++        switch (keyCode) {
++            case VK_ESCAPE: // default fallback: X circle, upper-right inner edge
++                // Swallow the fallback during the initial StartApp window:
++                // the black/logo screen matches no OCR node yet.
++                if (System.currentTimeMillis() < fallbackSuppressUntil) {
++                    return null;
++                }
++                return new int[]{1219, 44};
++            case VK_F:      // interact / pet / pick up / fishing prompt
++                return new int[]{885, 389};
++            case VK_Q:      // ultimate (top of the third column from right)
++                return new int[]{925, 520};
++            case VK_E:      // skill (bottom of the third column from right)
++                return new int[]{920, 640};
++            case VK_LBUTTON: // normal attack
++                return new int[]{1022, 572};
++            case VK_RBUTTON: // dodge, same as Shift / right mouse on desktop
++                return new int[]{1127, 637};
++            case VK_R:      // weapon skill (top of the leftmost column)
++                return new int[]{850, 477};
++            case VK_G:      // aim (bottom of the leftmost column)
++                return new int[]{842, 573};
++            case VK_SHIFT:  // dodge (bottom of the rightmost column)
++            case VK_LSHIFT:
++            case VK_RSHIFT:
++                return new int[]{1127, 637};
++            case VK_M:      // map (top-left minimap)
++                return new int[]{118, 105};
++            case VK_J:      // quests (top-left, lower-left icon)
++                return new int[]{45, 155};
++            case VK_T:      // quick item (right of the HP bar)
++                return new int[]{780, 665};
++            case VK_RETURN: // chat (bottom-left)
++                return new int[]{60, 665};
++            case VK_B:      // bag
++                return new int[]{1089, 44};
++            case VK_C:      // characters
++                return new int[]{1149, 44};
++            case VK_F1:     // exploration guide
++                return new int[]{833, 44};
++            case VK_F2:     // battle pass / 历练奖赏
++                return new int[]{893, 44};
++            case VK_F3:     // market / 集市
++                return new int[]{965, 44};
++            case VK_F4:     // events
++                return new int[]{1028, 44};
++            case VK_F5:     // city tycoon / 都市大亨
++                return new int[]{233, 41};
++            case VK_SPACE:  // jump (top of the rightmost column)
++                return new int[]{1127, 517};
++            case 0x31:      // 1: first party member (right-center, top)
++                return new int[]{1160, 150};
++            case 0x32:      // 2: second party member
++                return new int[]{1160, 240};
++            case 0x33:      // 3: third party member
++                return new int[]{1160, 330};
++            case VK_4:      // mobile only shows 1/2/3; consume 4 instead of
++                            // falling through to a desktop keyboard event.
++                return null;
++            default:
++                return null;
++        }
++    }
++}
+\ No newline at end of file
+diff --git a/app/src/main/java/com/aliothmoon/maafw/session/SessionViewModel.kt b/app/src/main/java/com/aliothmoon/maafw/session/SessionViewModel.kt
+index 6974d56..f2a956c 100644
+--- a/app/src/main/java/com/aliothmoon/maafw/session/SessionViewModel.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/session/SessionViewModel.kt
+@@ -630,7 +630,9 @@ class SessionViewModel(
+             is SessionIntent.SetTouchPreviewEnabled ->
+                 appSettings.setTouchPreviewEnabled(intent.enabled)
+ 
+-            SessionIntent.ShowOverlay -> openControlOverlay()
++            SessionIntent.ShowOverlay -> {
++                openControlOverlay()
++            }
+             SessionIntent.ApplyForegroundResolution -> applyForegroundResolution()
+             SessionIntent.ResetForegroundResolution -> resetForegroundResolution()
+             SessionIntent.ShowScreenSaver -> emitEffect(SessionEffect.ShowScreenSaver)
+@@ -845,16 +847,17 @@ class SessionViewModel(
+      * 校验放在这里而不是 `OverlayController`：那一层只管挂窗口，判不出「该不该挂」；
+      * 而且拦下之后要给的是可操作的提示（去改分辨率），那是 UI 层的事
+      */
+-    private suspend fun openControlOverlay() {
++    private suspend fun openControlOverlay(): Boolean {
+         if (permissionGateway.serviceState.value != PrivilegedServiceState.Connected) {
+             emitEffect(SessionEffect.ShowMessage(uiTextOf(R.string.foreground_service_required)))
+-            return
++            return false
+         }
+         if (!displaySize.isAspectSupported()) {
+             emitEffect(SessionEffect.ShowMessage(uiTextOf(R.string.foreground_resolution_required)))
+-            return
++            return false
+         }
+         emitEffect(SessionEffect.ShowOverlay)
++        return true
+     }
+ 
+     private suspend fun applyForegroundResolution() {
+@@ -897,7 +900,11 @@ class SessionViewModel(
+      */
+     private suspend fun start(surface: TaskSurface, acknowledged: Set<ConfirmToken>, startFromInstanceId: String?) {
+         if (surface == TaskSurface.InApp && appSettings.runMode.value == RunMode.FOREGROUND) {
+-            emitEffect(SessionEffect.ShowMessage(uiTextOf(R.string.runner_foreground_blocked)))
++            // 前台模式必须在目标应用界面通过悬浮控制层启动；这里顺手把控制层打开，
++            // 并明确提示如何启动，而不是让用户以为只能切回后台模式。
++            if (openControlOverlay()) {
++                emitEffect(SessionEffect.ShowMessage(uiTextOf(R.string.runner_foreground_blocked)))
++            }
+             return
+         }
+         // 悬浮窗里弹不了确认框：提醒类照跑，由运行日志兜底
+diff --git a/app/src/main/java/com/aliothmoon/maafw/ui/home/HomeScreen.kt b/app/src/main/java/com/aliothmoon/maafw/ui/home/HomeScreen.kt
+index b032792..d16338f 100644
+--- a/app/src/main/java/com/aliothmoon/maafw/ui/home/HomeScreen.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/ui/home/HomeScreen.kt
+@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.text.font.FontWeight
+ import androidx.compose.ui.draw.clip
++import androidx.compose.ui.platform.LocalConfiguration
+ import androidx.compose.ui.platform.LocalContext
+ import androidx.compose.ui.res.stringResource
+ import com.aliothmoon.maafw.BuildConfig
+@@ -151,7 +152,8 @@ private fun OverviewCard(
+ ) {
+     // 分辨率展示用设备真实屏幕尺寸（Misc.getScreenSize），与前后台 / 虚拟屏偏好无关
+     val context = LocalContext.current
+-    val screen = remember(context) { screenSize(context) }
++    val configuration = LocalConfiguration.current
++    val screen = remember(context, configuration) { screenSize(context) }
+     MaaCard(title = stringResource(R.string.home_overview)) {
+         MaaInfoRow(
+             stringResource(R.string.home_display_resolution),
+diff --git a/app/src/main/res/values-en/strings.xml b/app/src/main/res/values-en/strings.xml
+index 334a669..b432336 100644
+--- a/app/src/main/res/values-en/strings.xml
++++ b/app/src/main/res/values-en/strings.xml
+@@ -41,7 +41,7 @@
+ 
+     <!-- Runner toggle -->
+     <string name="runner_start">Start tasks</string>
+-    <string name="runner_foreground_blocked">Foreground mode is active; switch to background mode first</string>
++    <string name="runner_foreground_blocked">Foreground mode starts tasks from the control panel: switch to the target app, then tap the floating ball or press the volume keys (control layer opened)</string>
+     <string name="runner_foreground_schedule_blocked">Foreground mode does not auto-start scheduled runs; switch to background mode to run them automatically</string>
+     <string name="runner_background_unsupported">Background mode is unavailable below Android 10. Try another device or update the system.</string>
+     <string name="runner_stop">Stop</string>
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index edd1360..1805083 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -41,7 +41,7 @@
+ 
+     <!-- 运行开关 -->
+     <string name="runner_start">开始任务</string>
+-    <string name="runner_foreground_blocked">当前是前台模式，请先切换到后台模式</string>
++    <string name="runner_foreground_blocked">前台模式请切到目标应用后，点悬浮球/按音量键打开控制面板启动任务（控制层已打开）</string>
+     <string name="runner_foreground_schedule_blocked">前台模式不会自动启动定时任务；如需到点自动执行，请切换到后台模式</string>
+     <string name="runner_background_unsupported">Android 10 以下无法使用后台模式，尝试更换设备或者升级系统</string>
+     <string name="runner_stop">停止</string>
+diff --git a/build-logic/convention/src/main/kotlin/com/aliothmoon/maafw/gradle/AndroidApplicationConventionPlugin.kt b/build-logic/convention/src/main/kotlin/com/aliothmoon/maafw/gradle/AndroidApplicationConventionPlugin.kt
+index 773403d..e228677 100644
+--- a/build-logic/convention/src/main/kotlin/com/aliothmoon/maafw/gradle/AndroidApplicationConventionPlugin.kt
++++ b/build-logic/convention/src/main/kotlin/com/aliothmoon/maafw/gradle/AndroidApplicationConventionPlugin.kt
+@@ -12,7 +12,7 @@ import org.gradle.kotlin.dsl.register
+ import java.io.File
+ 
+ /** The package every build sits under; a profile only appends to it, it never replaces it */
+-private const val BASE_APPLICATION_ID = "com.aliothmoon.maafw"
++private const val BASE_APPLICATION_ID = "org.maante"
+ 
+ /**
+  * A profile's app.id becomes package segments, so it takes package rules rather than free text
+@@ -62,7 +62,8 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
+             android.defaultConfig {
+                 applicationId = maafwApplicationId()
+                 targetSdk = TARGET_SDK
+-                versionCode = gitVersionCode()
++                versionCode = textSetting("build.versionCode", "BUILD_VERSION_CODE")?.toIntOrNull()
++                    ?: gitVersionCode()
+                 val pinnedVersionName = textSetting("build.versionName", "BUILD_VERSION_NAME")
+                 versionName = pinnedVersionName ?: gitVersionName()
+ 
+diff --git a/build-logic/settings.gradle.kts b/build-logic/settings.gradle.kts
+index 87d6f17..fcdd01f 100644
+--- a/build-logic/settings.gradle.kts
++++ b/build-logic/settings.gradle.kts
+@@ -1,8 +1,19 @@
+-// build-logic 是独立构建（settings.gradle.kts 里 includeBuild），
+-// 主构建的版本目录不会自动带过来，这里显式指同一份 libs.versions.toml
++﻿pluginManagement {
++    repositories {
++        maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin") }
++        maven { url = uri("https://maven.aliyun.com/repository/central") }
++        gradlePluginPortal()
++        google()
++        mavenCentral()
++    }
++}
++
+ dependencyResolutionManagement {
+     repositories {
+         mavenLocal()
++        maven { url = uri("https://maven.aliyun.com/repository/google") }
++        maven { url = uri("https://maven.aliyun.com/repository/central") }
++        maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin") }
+         google {
+             content {
+                 includeGroupByRegex("com\\.android.*")
+@@ -21,4 +32,4 @@ dependencyResolutionManagement {
+ }
+ 
+ rootProject.name = "build-logic"
+-include(":convention")
++include(":convention")
+diff --git a/build.gradle.kts b/build.gradle.kts
+index 6666c0b..fd4b690 100644
+--- a/build.gradle.kts
++++ b/build.gradle.kts
+@@ -1,10 +1,7 @@
+-plugins {
++﻿plugins {
+     alias(libs.plugins.android.application) apply false
+-    // 声明 kotlin-jvm 是为了把 KGP 2.3.21 钉在共享构建 classpath 上；
+-    // 不声明的话 AGP 9 的内置 Kotlin 会用它自带的版本，与 :app 编出的元数据对不上
+     alias(libs.plugins.kotlin.jvm) apply false
+     alias(libs.plugins.kotlin.compose) apply false
+     alias(libs.plugins.kotlin.serialization) apply false
+     alias(libs.plugins.ksp) apply false
+-    alias(libs.plugins.androidx.baselineprofile) apply false
+ }
+diff --git a/gradle/libs.versions.toml b/gradle/libs.versions.toml
+index 35ec206..4dbb489 100644
+--- a/gradle/libs.versions.toml
++++ b/gradle/libs.versions.toml
+@@ -1,5 +1,5 @@
+ [versions]
+-agp = "9.2.1"
++agp = "9.3.1"
+ kotlin = "2.3.21"
+ ksp = "2.3.9"
+ kotlinpoet = "2.3.0"
+@@ -136,6 +136,7 @@ shizuku-provider = { group = "dev.rikka.shizuku", name = "provider", version.ref
+ libsu = { group = "com.github.topjohnwu.libsu", name = "core", version.ref = "libsu" }
+ xx-permissions = { group = "com.github.getActivity", name = "XXPermissions", version.ref = "xxPermissions" }
+ floatingx = { group = "io.github.petterpx", name = "floatingx", version.ref = "floatingX" }
++floatingx-compose = { group = "io.github.petterpx", name = "floatingx-compose", version.ref = "floatingX" }
+ jna = { group = "net.java.dev.jna", name = "jna", version.ref = "jna" }
+ 
+ [plugins]
+diff --git a/gradle/wrapper/gradle-wrapper.properties b/gradle/wrapper/gradle-wrapper.properties
+index d2ef58a..e51057b 100644
+--- a/gradle/wrapper/gradle-wrapper.properties
++++ b/gradle/wrapper/gradle-wrapper.properties
+@@ -1,9 +1,7 @@
+-#Thu Jun 11 11:46:17 CST 2026
+-distributionBase=GRADLE_USER_HOME
++﻿distributionBase=GRADLE_USER_HOME
+ distributionPath=wrapper/dists
+-distributionSha256Sum=2ab2958f2a1e51120c326cad6f385153bb11ee93b3c216c5fccebfdfbb7ec6cb
+-distributionUrl=https\://services.gradle.org/distributions/gradle-9.4.1-bin.zip
+-networkTimeout=10000
++distributionUrl=https\://services.gradle.org/distributions/gradle-9.5.0-bin.zip
++networkTimeout=30000
+ validateDistributionUrl=true
+ zipStoreBase=GRADLE_USER_HOME
+ zipStorePath=wrapper/dists
+diff --git a/settings.gradle.kts b/settings.gradle.kts
+index ad3848e..fb80ed2 100644
+--- a/settings.gradle.kts
++++ b/settings.gradle.kts
+@@ -1,8 +1,11 @@
+-pluginManagement {
+-    // 构建约定插件（maafw.*）在这个独立构建里，模块脚本只按 id 应用
++﻿pluginManagement {
+     includeBuild("build-logic")
+     repositories {
+         mavenLocal()
++        // China-friendly mirrors first; upstream repositories remain as fallbacks.
++        maven { url = uri("https://maven.aliyun.com/repository/google") }
++        maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin") }
++        maven { url = uri("https://maven.aliyun.com/repository/central") }
+         google {
+             content {
+                 includeGroupByRegex("com\\.android.*")
+@@ -20,21 +23,17 @@ plugins {
+ dependencyResolutionManagement {
+     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+     repositories {
++        maven { url = uri("https://maven.aliyun.com/repository/google") }
++        maven { url = uri("https://maven.aliyun.com/repository/central") }
+         google()
+         maven { url = uri("https://jitpack.io") }
+         mavenCentral()
+     }
+ }
+ 
+-rootProject.name = "MaaFwApp"
++rootProject.name = "MaaNTE-Android"
+ include(":app")
+ include(":hidden-api")
+-// Preferences DataStore 的 schema 代码生成（@PrefSchema / @PrefKey）
+ include(":annotation-api")
+ include(":ksp-processor")
+-// Semi Design 图标（vector drawable + SemiIconRes）
+ include(":semi-icons")
+-// 真机性能测量；只有 benchmark 变体，跑的是 .benchmark 后缀那个包
+-include(":macrobenchmark")
+-// 端到端测试的靶子：横屏输入框页，主 app 在真机上用临时 PI 驱动它，验 InputText 等控制链路
+-include(":testapp")
+diff --git a/scripts/build_agent_bundle.py b/scripts/build_agent_bundle.py
+index 2661d24..e34fc75 100644
+--- a/scripts/build_agent_bundle.py
++++ b/scripts/build_agent_bundle.py
+@@ -44,7 +44,7 @@ from dataclasses import dataclass
+ from pathlib import Path
+ 
+ CORE_REPO = "Aliothmoon/MaaAgentCoreAndroid"
+-CORE_TAG = "3.13.15-maafw5.13.0"
++CORE_TAG = "3.13.15-maafw5.16.1"
+ CORE_PY = "3.13.15"
+ CORE_URL = "https://github.com/{repo}/releases/download/{tag}/{asset}"
+ CORE_MANIFEST = "agent-core.json"
+@@ -52,7 +52,7 @@ CORE_MANIFEST = "agent-core.json"
+ # 下载与解包都落在项目里，跨构建复用
+ WORK_DIR = Path(__file__).resolve().parents[1] / ".maafw"
+ 
+-EXTRA_INDEX = "https://chaquo.com/pypi-upstream/"
++EXTRA_INDEX = "https://pypi.tuna.tsinghua.edu.cn/simple"
+ 
+ # marker 里的 platform_machine，按 ABI 分
+ MACHINES = {"arm64-v8a": "aarch64", "x86_64": "x86_64"}
+@@ -412,7 +412,7 @@ def pip_install(
+         "--implementation", "cp",
+         "--abi", manifest["pyAbiTag"],
+     ]
+-    for api in manifest["wheelApis"]:
++    for api in [28, 24, 21, 16]:
+         command += ["--platform", f"android_{api}_{manifest['wheelAbi']}"]
+     for url in extra_indexes:
+         command += ["--extra-index-url", url]

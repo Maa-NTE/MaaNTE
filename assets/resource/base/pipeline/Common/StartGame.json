@@ -1,0 +1,13 @@
+{
+    "StartGame": {
+        "action": {
+            "type": "StartApp",
+            "param": {
+                "package": "com.hottagames.yh.laohu"
+            }
+        },
+        "next": [
+            "SceneAnyEnterWorld"
+        ]
+    }
+}
