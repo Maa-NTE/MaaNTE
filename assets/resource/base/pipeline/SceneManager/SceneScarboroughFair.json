@@ -7,9 +7,9 @@
             "InWorld"
         ],
         "action": {
-            "type": "ClickKey",
+            "type": "Click",
             "param": {
-                "key": 114 // F3
+                "target": [956, 35, 18, 18]
             }
         },
         "post_wait_freezes": {

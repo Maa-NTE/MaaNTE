@@ -4,15 +4,62 @@
         "desc": "从任意界面返回大世界界面",
         "next": [
             "[JumpBack]__SceneCheckOSD",
+            "[JumpBack]SceneReconnectFailed",
             "__ScenePrivateMenuListEnterWorld",
             "__ScenePrivateMiniWorldEnterWorld",
             "__ScenePrivateAnyEnterWorldSuccess",
+            "[JumpBack]SceneStartupRestartRequired",
+            "[JumpBack]SceneStartupUpdateFailed",
+            "[JumpBack]SceneStartupLogo",
+            "[JumpBack]SceneStartupNotice",
+            "[JumpBack]SceneStartupUpdateDownload",
+            "[JumpBack]SceneStartupVerify",
+            "[JumpBack]SceneLoginAccount",
+            "[JumpBack]SceneLoginContinue",
             "[JumpBack]__ScenePrivateLogin",
             "[JumpBack]SceneLoadingType1",
             "[JumpBack]SceneLoadingType2",
-            //"[JumpBack]SceneClickCloseButton",
             "[JumpBack]__ScenePrivateAnyExit"
         ]
+    },
+    "SceneStartupEnterWorld": {
+        "desc": "启动游戏进入大世界（StartGame 专用）：只处理启动/更新/登录/加载流程，识别不到任何启动画面时等待重试，禁止执行退出/返回兜底（不引用 __ScenePrivateAnyExit）",
+        "next": [
+            "[JumpBack]__SceneCheckOSD",
+            "[JumpBack]SceneReconnectFailed",
+            "__ScenePrivateAnyEnterWorldSuccess",
+            "[JumpBack]SceneStartupRestartRequired",
+            "[JumpBack]SceneStartupUpdateFailed",
+            "[JumpBack]SceneStartupLogo",
+            "[JumpBack]SceneStartupNotice",
+            "[JumpBack]SceneStartupUpdateDownload",
+            "[JumpBack]SceneStartupVerify",
+            "[JumpBack]SceneLoginAccount",
+            "[JumpBack]SceneLoginContinue",
+            "[JumpBack]SceneLoadingType1",
+            "[JumpBack]SceneLoadingType2",
+            "SceneStartupInGame",
+            "[JumpBack]SceneStartupWait"
+        ]
+    },
+    "SceneStartupInGame": {
+        "desc": "StartGame 专用：游戏已在运行且不在大世界（左下角有 UID 的游戏内菜单/地图/环期赏令/探索指南/手机菜单等）→ 交给 SceneAnyEnterWorld 退出菜单回大世界；启动 Logo/忠告/更新/加载/黑屏没有 UID，不会走这里，因此启动阶段仍无退出兜底",
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": ["InWorldUid"]
+            }
+        },
+        "action": "DoNothing",
+        "next": ["SceneAnyEnterWorld"]
+    },
+    "SceneStartupWait": {
+        "desc": "启动阶段过渡帧/未知画面等待 1 秒后重新识别：黑屏、Logo/忠告淡入淡出、加载文字切换等都不点任何位置，不按返回、不退出",
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "pre_delay": 0,
+        "post_delay": 1000,
+        "rate_limit": 0
     },
     "SceneLoadingType1": {
         "desc": "加载界面类型1, 右下角有一只塔吉多",
@@ -30,13 +77,13 @@
         ]
     },
     "SceneLoadingType2": {
-        "desc": "加载界面类型2, 左边风景右下加载进度",
+        "desc": "加载界面类型2, 右下加载进度百分比（2026-12-30 实测「正在准备基础资源 0%」的 0% 在 x1183..1218,y630..648、城市 loading 38% 在 x1182..1235,y655..681，扩大 ROI 以 % 作为稳定锚点，不依赖会变化的阶段文字）",
         "recognition": "OCR",
         "roi": [
-            1158,
-            644,
-            101,
-            49
+            1100,
+            600,
+            180,
+            100
         ],
         "expected": [
             // @i18n-skip 
@@ -45,6 +92,7 @@
         "pre_delay": 0,
         "post_delay": 0,
         "next": [
+            "[JumpBack]SceneStartupRestartRequired",
             "SceneLoadingType2",
             "__ScenePrivateNextTrue"
         ]
@@ -70,8 +118,8 @@
             222
         ],
         "post_delay": 1000, // 只有页面不动了之后再退出该节点
-        "action": "ClickKey",
-        "key": 27
+        "action": "Custom",
+        "custom_action": "scene_click_blank_to_exit"
     },
     "SceneClickCloseButton": {
         "desc": "点击关闭按钮",
@@ -79,6 +127,146 @@
         "all_of": [
             "CloseButton"
         ],
-        "action": "Click"
-    }
+        "action": "Custom",
+        "custom_action": "close_button_click"
+    },
+    "SceneStartupLogo": {
+        "desc": "启动 HOTTA STUDIO Logo（OCR 等待，不做退出操作）",
+        "recognition": "OCR",
+        "roi": [380, 200, 560, 240],
+        "expected": ["HOTTA", "STUDIO"],
+        "threshold": 0.3,
+        "pre_delay": 0,
+        "post_delay": 1000,
+        "rate_limit": 0,
+        "next": ["SceneStartupLogo", "__ScenePrivateNextTrue"]
+    },
+    "SceneStartupNotice": {
+        "desc": "健康游戏忠告（OCR 等待，不做退出操作）",
+        "recognition": "OCR",
+        "roi": [300, 180, 680, 320],
+        "expected": ["健康游戏忠告", "抵制不良游戏", "适度游戏益脑", "合理安排时间"],
+        "threshold": 0.3,
+        "pre_delay": 0,
+        "post_delay": 1000,
+        "rate_limit": 0,
+        "next": ["SceneStartupNotice", "__ScenePrivateNextTrue"]
+    },
+    "SceneStartupVerify": {
+        "desc": "资源校验/更新中（OCR 等待，不做退出操作）",
+        "recognition": "OCR",
+        "roi": [1000, 630, 270, 80],
+        "expected": ["资源校验", "校验中", "资源校驗", "校驗中", "更新中", "检查更新", "檢查更新"],
+        "threshold": 0.3,
+        "pre_delay": 0,
+        "post_delay": 1000,
+        "rate_limit": 0,
+        "next": ["SceneStartupVerify", "__ScenePrivateNextTrue"]
+    },
+    "SceneStartupUpdateDownload": {
+        "desc": "更新下载基础资源/资源更新提示（OCR 等待，不做退出操作；2026-12-30：不锚定「正在准备基础资源」等会变化的阶段文字，加载/准备界面由 SceneLoadingType2 的 % 稳定识别）",
+        "recognition": "OCR",
+        "roi": [0, 640, 1280, 80],
+        "expected": ["正在下载", "下载基础资源", "支持后台更新", "支持後台更新", "资源更新", "正在更新", "正在下載"],
+        "threshold": 0.5,
+        "pre_delay": 0,
+        "post_delay": 1500,
+        "rate_limit": 0,
+        "next": ["SceneStartupUpdateDownload", "__ScenePrivateNextTrue"]
+    },
+    "SceneStartupRestartRequired": {
+        "desc": "更新完成弹窗「需要重启应用」→ 点击重启按钮",
+        "recognition": "OCR",
+        "roi": [520, 445, 240, 55],
+        "expected": ["重启", "重啟", "Restart", "再起動", "재시작"],
+        "threshold": 0.5,
+        "action": "Click",
+        "pre_delay": 0,
+        "post_delay": 2500,
+        "rate_limit": 0
+    },
+    "SceneStartupUpdateFailed": {
+        "desc": "启动资源更新失败弹窗（提示「更新失败，请重新尝试」）：OCR 识别正文并点击「重试/确定」等按钮识别框（2026-12-30 实机截图 captures/game_launch/game_update_fail.png）",
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {
+                                "roi": [250, 300, 780, 110],
+                                "expected": ["更新失败", "更新失敗", "下载失败", "下載失敗", "资源更新失败", "資源更新失敗", "更新异常", "更新異常", "更新出错", "更新出錯", "Update failed", "更新に失敗", "업데이트 실패"],
+                                "threshold": 0.5
+                            }
+                        }
+                    },
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {
+                                "roi": [400, 420, 480, 110],
+                                "expected": ["重试", "重試", "重新尝试", "重新嘗試", "确定", "確定", "确认", "確認", "Retry", "OK", "再試行", "다시 시도"],
+                                "threshold": 0.5
+                            }
+                        }
+                    }
+                ],
+                "box_index": 1
+            }
+        },
+        "action": "Click",
+        "target": true,
+        "pre_delay": 0,
+        "post_delay": 2500,
+        "rate_limit": 0
+    },
+    "SceneLoginContinue": {
+        "desc": "登录页：识别「进入游戏」，Android 点击按钮中心",
+        "recognition": "OCR",
+        "roi": [400, 550, 480, 140],
+        "expected": ["进入游戏", "進入遊戲", "开始游戏", "開始遊戲", "Start", "GAME", "Game", "ゲーム開始", "게임 시작"],
+        "threshold": 0.3,
+        "action": "Click",
+        "pre_delay": 0,
+        "post_delay": 1000,
+        "rate_limit": 0,
+        "next": [
+            "__ScenePrivateAnyEnterWorldSuccess",
+            "[JumpBack]SceneLoginAccount",
+            "[JumpBack]SceneLoadingType2"
+        ]
+    },
+    "SceneLoginAccount": {
+        "desc": "账号选择弹窗：只识别「登录」按钮，ROI 排除「其他登录方式」",
+        "recognition": "OCR",
+        "roi": [425, 381, 429, 46],
+        "expected": ["登录", "登錄", "Log in", "Login", "ログイン", "로그인"],
+        "threshold": 0.3,
+        "action": "Click",
+        "pre_delay": 0,
+        "post_delay": 1000,
+        "rate_limit": 0,
+        "next": [
+            "__ScenePrivateAnyEnterWorldSuccess",
+            "[JumpBack]SceneLoadingType2",
+            "[JumpBack]SceneStartupVerify",
+            "[JumpBack]SceneLoginContinue"
+        ]
+    },
+    "SceneReconnectFailed": {
+        "desc": "服务器重连失败弹窗：点击确认并重试登录",
+        "recognition": "OCR",
+        "roi": [280, 300, 720, 300],
+        "expected": ["重连失败", "重新连接失败", "连接失败", "(?i)Reconnect failed"],
+        "threshold": 0.7,
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [560, 480, 160, 60]
+            }
+        },
+        "post_delay": 1500
+    },
+
 }
