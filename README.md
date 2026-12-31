@@ -83,6 +83,7 @@
 - 💎 自动领取奖励
   - 🎁 活跃度
   - 📅 环期赏令
+- 🚚 [同城派送](docs/zh_cn/introduction/CityDelivery.md)
 - 🐾 粉爪大劫案
   - 🔄 支持无限循环挂机
   - 📊 收益统计与日志记录

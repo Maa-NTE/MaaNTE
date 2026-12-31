@@ -336,5 +336,7 @@
     "task_new_volleyball_after_match": "After Match",
     "task_new_volleyball_after_match_desc": "Choose to restart or leave after each match",
     "task_new_volleyball_after_match_restart": "Restart",
-    "task_new_volleyball_after_match_leave": "Leave"
+    "task_new_volleyball_after_match_leave": "Leave",
+    "task_city_delivery_label": "City Delivery",
+    "task_city_delivery_desc": "Collect completed deliveries, then assign the highest-rated available driver to higher-star orders first. Use remaining free refreshes only when no eligible orders remain. Stops at the dispatch limit. May consume City Stamina. Requires Simplified Chinese game text."
 }

@@ -1,0 +1,57 @@
+{
+    "CityDelivery": {
+        "desc": "从大世界或都市闲趣进入同城派送",
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "city_delivery"
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "CityDeliverySettle"
+        ]
+    },
+    "CityDeliverySettle": {
+        "desc": "派遣管理中全部结算",
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "city_delivery"
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "CityDeliveryDispatch"
+        ]
+    },
+    "CityDeliveryDispatch": {
+        "desc": "按星级与预估评级派遣，无可派订单时使用剩余刷新次数，满员即停",
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "city_delivery"
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": []
+    },
+    "CityDeliveryOCR": {
+        "desc": "识别已按屏幕锚点裁出的区域",
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "threshold": 0.45
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    }
+}

@@ -336,5 +336,7 @@
     "task_new_volleyball_after_match": "賽後行為",
     "task_new_volleyball_after_match_desc": "每場比賽結束後選擇重新開始刷貨幣或直接離開",
     "task_new_volleyball_after_match_restart": "重新開始",
-    "task_new_volleyball_after_match_leave": "離開"
+    "task_new_volleyball_after_match_leave": "離開",
+    "task_city_delivery_label": "同城派送",
+    "task_city_delivery_desc": "先結算已完成的派送，再優先為高星訂單選擇預估評級最高的可用司機。沒有可派訂單時使用剩餘免費更新次數，派遣額滿即停止。可能消耗都市活力。僅支援簡體中文遊戲介面。"
 }

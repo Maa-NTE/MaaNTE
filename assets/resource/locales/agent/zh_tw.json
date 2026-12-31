@@ -113,5 +113,12 @@
     "navi.network_positioning_active": "已啟用網路定位，正在向線上地圖同步角色座標。",
     "navi.port_unavailable": "線上地圖定位啟動失敗：連接埠 %s 無法使用，可能已被其他程式占用。請將任務設定和地圖設定中的連接埠都改為同一個可用連接埠（例如 14515），然後重新啟動任務。",
     "navi.invalid_settings": "線上地圖定位設定有誤，請檢查連接埠、到達容差和取樣間隔。",
-    "navi.failed": "線上地圖定位執行失敗，請附上日誌回報問題。"
+    "navi.failed": "線上地圖定位執行失敗，請附上日誌回報問題。",
+    "delivery.settle": "同城派送 · 已點擊全部結算",
+    "delivery.refresh": "同城派送 · 已要求更新訂單",
+    "delivery.sent": "同城派送 · 已提交 %d 星訂單",
+    "delivery.full": "同城派送 · 同時派遣數量已達上限",
+    "delivery.empty": "同城派送 · 無訂單且無法繼續更新",
+    "delivery.unavailable": "同城派送 · 無法繼續派遣，請檢查司機、活力或遊戲提示",
+    "delivery.stopped": "同城派送 · 無法確認畫面，已停止。請查看日誌"
 }

@@ -336,5 +336,7 @@
     "task_new_volleyball_after_match": "試合後の行動",
     "task_new_volleyball_after_match_desc": "各試合終了後に再開するか離脱するか選択",
     "task_new_volleyball_after_match_restart": "再開",
-    "task_new_volleyball_after_match_leave": "離脱"
+    "task_new_volleyball_after_match_leave": "離脱",
+    "task_city_delivery_label": "市内配送",
+    "task_city_delivery_desc": "完了した配送を一括精算し、星の多い注文から順に、予想評価が最も高い待機中のドライバーを派遣します。派遣可能な注文がない場合のみ無料更新を使い、派遣上限で終了します。都市活力を消費する場合があります。ゲームの表示言語は簡体字中国語に設定してください。"
 }

@@ -43,6 +43,10 @@
 - 每次钓鱼数量
 - 自动卖鱼 / 自动买鱼饵
 
+## 同城派送
+
+[同城派送](introduction/CityDelivery.md)会结算已完成的订单，优先派遣高星订单，并在没有可派订单时使用免费刷新次数。
+
 ## 粉爪大劫案
 
 详情见[粉爪大劫案](introduction\PinkPawHeist.md)

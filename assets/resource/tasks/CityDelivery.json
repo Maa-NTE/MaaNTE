@@ -1,0 +1,14 @@
+{
+    "task": [
+        {
+            "name": "CityDelivery",
+            "label": "$task_city_delivery_label",
+            "entry": "CityDelivery",
+            "description": "$task_city_delivery_desc",
+            "group": [
+                "HethereauHobbies"
+            ]
+        }
+    ],
+    "option": {}
+}

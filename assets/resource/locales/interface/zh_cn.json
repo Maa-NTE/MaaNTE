@@ -336,5 +336,7 @@
     "task_new_volleyball_after_match": "赛后行为",
     "task_new_volleyball_after_match_desc": "每场比赛结束后选择重新开始刷货币或直接离开",
     "task_new_volleyball_after_match_restart": "重新开始",
-    "task_new_volleyball_after_match_leave": "离开"
+    "task_new_volleyball_after_match_leave": "离开",
+    "task_city_delivery_label": "同城派送",
+    "task_city_delivery_desc": "先结算已完成的派送，再优先为高星订单选择预估评级最高的可用司机。无可派订单时使用剩余免费刷新次数，派遣满员即停。可能消耗都市活力。仅支持简体中文游戏界面。"
 }

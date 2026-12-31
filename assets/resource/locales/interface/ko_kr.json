@@ -336,5 +336,7 @@
     "task_new_volleyball_after_match": "경기 후 행동",
     "task_new_volleyball_after_match_desc": "매 경기 종료 후 재시작 또는 종료 선택",
     "task_new_volleyball_after_match_restart": "재시작",
-    "task_new_volleyball_after_match_leave": "종료"
+    "task_new_volleyball_after_match_leave": "종료",
+    "task_city_delivery_label": "시내 배송",
+    "task_city_delivery_desc": "완료된 배송을 일괄 정산한 뒤 별이 많은 주문부터 예상 등급이 가장 높은 대기 기사를 배정합니다. 배정 가능한 주문이 없을 때만 남은 무료 갱신 횟수를 사용하며 파견 한도에 도달하면 종료합니다. 도시 활력을 소모할 수 있습니다. 게임 언어는 중국어 간체여야 합니다."
 }
