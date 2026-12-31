@@ -220,6 +220,37 @@ class WaypointSteeringTest(unittest.TestCase):
                 self.assertEqual(self.navigator.last_stop_reason, "timeout")
                 self.assertFalse(self.navigator.w_down)
 
+    def test_missing_frame_releases_forward_before_next_update(self):
+        self.navigator.set_jump_enabled(False)
+        self.navigator.update = Mock(
+            side_effect=[
+                pose((0, 0), 0.0),
+                None,
+                pose((0, -20), 0.0),
+            ]
+        )
+        self.assertTrue(self.navigator.move_to((0, -20)))
+        self.assertEqual(self.forward, [True])
+        self.assertEqual(
+            self.controller.post_key_up.call_args_list, [call(87)]
+        )
+        self.assertFalse(self.navigator.w_down)
+
+    def test_update_exception_releases_forward(self):
+        self.navigator.set_jump_enabled(False)
+        self.navigator.update = Mock(
+            side_effect=[
+                pose((0, 0), 0.0),
+                RuntimeError("screencap failed"),
+            ]
+        )
+        with self.assertRaises(RuntimeError):
+            self.navigator.move_to((0, -20))
+        self.assertFalse(self.navigator.w_down)
+        self.assertEqual(
+            self.controller.post_key_up.call_args_list, [call(87)]
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,5 +1,6 @@
 import json
 import math
+import sys
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -9,9 +10,12 @@ from typing import TYPE_CHECKING, Any
 from maa.agent.agent_server import AgentServer
 from maa.custom_action import CustomAction
 
+from utils.maafocus import PrintT
+
 if TYPE_CHECKING:
     from maa.context import Context
 
+from ..Common.fish_prompt import find_fish_prompt
 from ..Common.logger import get_logger
 from .resource_paths import resource_base_path
 from .route_model import (
@@ -210,10 +214,33 @@ class LocalRouteNavigation:
         route_name: str = "",
         segment_index: int = 1,
         jump_when_stuck: bool = False,
+        stuck_jump_at_end: bool = False,
+        precise_tail_waypoints: int = 0,
+        precise_pulse_seconds: float = 0.16,
+        precise_head_seconds: float = 0.0,
+        precise_head_pulse_seconds: float = 0.25,
     ) -> bool:
-        """执行路线段。jump_when_stuck 允许在坐标定位确认近距离卡住时补跳一次。"""
+        """执行路线段。
+
+        jump_when_stuck 允许在坐标定位确认近距离卡住时补跳一次；
+        stuck_jump_at_end 仅在最后 3 个路径点卡住时允许跳跃脱困（Android 视觉
+        模式没有 camera_heading，用于上台阶等矮障碍）；
+        precise_tail_waypoints > 0 时最后 N 个路径点改为每帧短脉冲前进（精细步进），
+        用于室内等路径点密集、转向角度大的路段，避免移动太快识别和转向跟不上；
+        precise_head_seconds > 0 时路线开始后的前若干秒也用短脉冲前进（起步慢走），
+        用于传送落地后镜头方向不定、附近贴墙的路段，降低贴墙/爬墙概率。
+        """
         if self._closed:
             raise RuntimeError("local route navigation is closed")
+
+        self.runner.stuck_jump_at_end = bool(stuck_jump_at_end)
+        self.runner.precise_tail_waypoints = max(0, int(precise_tail_waypoints))
+        self.runner.precise_pulse_seconds = max(0.05, float(precise_pulse_seconds))
+        self.runner.precise_head_seconds = max(0.0, float(precise_head_seconds))
+        self.runner.precise_head_pulse_seconds = max(
+            0.05, float(precise_head_pulse_seconds)
+        )
+        self.runner.start_precise_head_window()
 
         segment_started_at = time.time()
         self.runner.start()
@@ -316,11 +343,27 @@ class RunNavigationTaskAction(CustomAction):
             entry = load_params(argv.custom_action_param).get("entry")
             if not isinstance(entry, str) or not entry or entry == argv.node_name:
                 raise ValueError("entry must reference a different pipeline node")
-            with _navigation_task(context, argv.task_detail.task_id):
-                result = context.run_task(entry)
-                return CustomAction.RunResult(
-                    success=result is not None and result.status.succeeded
-                )
+
+            def _send_marker(code: int) -> None:
+                if sys.platform != "android":
+                    return
+                try:
+                    controller = context.tasker.controller
+                    controller.post_key_down(code).wait()
+                    controller.post_key_up(code).wait()
+                except Exception:
+                    pass
+
+            # 进入任务时恢复大世界按键映射（防止上次钓鱼模式残留）
+            _send_marker(253)
+            try:
+                with _navigation_task(context, argv.task_detail.task_id):
+                    result = context.run_task(entry)
+                    return CustomAction.RunResult(
+                        success=result is not None and result.status.succeeded
+                    )
+            finally:
+                _send_marker(253)
         except Exception:
             logger.exception("Navigation task failed: %s", argv.node_name)
             return CustomAction.RunResult(success=False)
@@ -355,6 +398,9 @@ class LocalRouteNavigationAction(CustomAction):
             debug = bool(params.get("debug", False))
             max_duration = parse_optional_duration(params.get("max_duration"))
             periodic_jump = parse_optional_bool(params.get("periodic_jump"))
+            stop_when_fish_prompt = parse_optional_bool(
+                params.get("stop_when_fish_prompt")
+            )
 
         except (TypeError, ValueError) as exc:
             logger.error("LocalRouteNavigation param invalid: %s", exc)
@@ -372,6 +418,19 @@ class LocalRouteNavigationAction(CustomAction):
                     max_duration=max_duration,
                     periodic_jump=periodic_jump,
                 )
+                if stop_when_fish_prompt:
+
+                    def _fish_prompt_visible(frame: Any) -> bool:
+                        # 只认交互提示标签本身，NPC 招呼对话「哟，你也来钓鱼啊！」
+                        # 也包含「钓鱼」，不能让寻路因此提前停在交互范围外。
+                        if find_fish_prompt(context, frame) is not None:
+                            PrintT(context, "fish.stop_on_prompt")
+                            return True
+                        return False
+
+                    navigator.runner.stop_predicate = _fish_prompt_visible
+                else:
+                    navigator.runner.stop_predicate = None
                 success = navigator.run_route(
                     route_name=route_name,
                     segment_index=segment_index,
