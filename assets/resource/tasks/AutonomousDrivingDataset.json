@@ -5,6 +5,7 @@
       "label": "$task_auto_drive_dataset_recorder_label",
       "description": "$task_auto_drive_dataset_recorder_desc",
       "entry": "AutonomousDrivingDatasetRecorder",
+      "controller": ["Win32", "Win32-Front"],
       "default_check": false,
       "option": [
         "DatasetRecorderSettings"

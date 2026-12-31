@@ -1,0 +1,11 @@
+{
+    "CloseGame": {
+        "desc": "关闭目标应用（MaaFW StopApp：com.hottagames.yh.laohu）",
+        "action": {
+            "type": "StopApp",
+            "param": {
+                "package": "com.hottagames.yh.laohu"
+            }
+        }
+    }
+}

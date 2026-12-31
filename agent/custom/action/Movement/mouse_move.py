@@ -1,5 +1,8 @@
 import json
+import sys
 import time
+
+from ..Common.utils import look_relative
 
 from maa.agent.agent_server import AgentServer
 from maa.custom_action import CustomAction
@@ -29,6 +32,16 @@ class MouseMoveAction(CustomAction):
 
         if steps < 1:
             steps = 1
+
+        if sys.platform == "android":
+            look_relative(controller, dx, dy, steps, max(0.1, step_delay * steps))
+            if align and (dx != 0 or dy != 0):
+                if context.tasker.stopping:
+                    return CustomAction.RunResult(success=False)
+                controller.post_key_down(_KEY_W).wait()
+                time.sleep(_ALIGN_DURATION)
+                controller.post_key_up(_KEY_W).wait()
+            return CustomAction.RunResult(success=True)
 
         step_x = dx / steps
         step_y = dy / steps
