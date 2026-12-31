@@ -1,4 +1,177 @@
 {
+    "ClaimRewardsPlatformEntry": {
+        "desc": "领取奖励任务入口（Android 自动注入平台适配 pipeline 覆盖；桌面端直接放行）",
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "apply_platform_pipeline_overrides",
+                "custom_action_param": {
+                    "profile": "claim_rewards"
+                }
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "ClaimRewardsEnsureWorld"
+        ]
+    },
+
+    "ClaimRewardsEnsureWorld": {
+        "desc": "领取奖励入口预检：先处理前序任务（家具领取）残留的房产界面/都市大亨地图，回到大世界后再进入领取流程（2027-01-01，处理 ClaimRewards 开始时 SceneExitDefault 兜底）",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "ClaimRewardsEnsureWorldInWorld",
+            "ClaimRewardsEnsureWorldCloseProperty",
+            "ClaimRewardsEnsureWorldCloseCityTycoon",
+            "ClaimRewardsEntrance"
+        ]
+    },
+    "ClaimRewardsEnsureWorldInWorld": {
+        "desc": "入口预检：已在大世界，直接进入领取流程",
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "InWorld"
+                ]
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "ClaimRewardsEntrance"
+        ]
+    },
+    "ClaimRewardsEnsureWorldCloseProperty": {
+        "desc": "入口预检：家具领取结束后残留的房产界面（左上「房产」标题 OCR + 右上圆形关闭 X 模板 MapTeleportCloseX）→ 点击识别到的 X 模板框，回到都市大亨地图",
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {
+                                "roi": [
+                                    40,
+                                    15,
+                                    200,
+                                    60
+                                ],
+                                "expected": [
+                                    "房产",
+                                    "房產",
+                                    "(?i)Property",
+                                    "不動産",
+                                    "부동산"
+                                ],
+                                "threshold": 0.8
+                            }
+                        }
+                    },
+                    {
+                        "recognition": {
+                            "type": "TemplateMatch",
+                            "param": {
+                                "roi": [
+                                    1150,
+                                    0,
+                                    130,
+                                    140
+                                ],
+                                "template": [
+                                    "map_teleport/MapTeleportCloseX.png"
+                                ],
+                                "threshold": 0.78
+                            }
+                        }
+                    }
+                ],
+                "box_index": 1
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": true
+            }
+        },
+        "max_hit": 2,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "post_wait_freezes": {
+            "target": [
+                0,
+                0,
+                100,
+                100
+            ],
+            "time": 600,
+            "timeout": 2000
+        },
+        "next": [
+            "ClaimRewardsEnsureWorld"
+        ]
+    },
+    "ClaimRewardsEnsureWorldCloseCityTycoon": {
+        "desc": "入口预检：都市大亨地图（InCityTycoonMenu + 右上 X 模板 CityTycoonCloseX）→ 点击识别到的 X 模板框，回到大世界（避免通用退出因 MapTeleportCloseX 模板不匹配都市大亨 X 而走 Esc 兜底）",
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "InCityTycoonMenu",
+                    {
+                        "recognition": {
+                            "type": "TemplateMatch",
+                            "param": {
+                                "roi": [
+                                    1150,
+                                    0,
+                                    130,
+                                    140
+                                ],
+                                "template": [
+                                    "ClaimRewards/CityTycoonCloseX.png"
+                                ],
+                                "threshold": 0.8
+                            }
+                        }
+                    }
+                ],
+                "box_index": 1
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": true
+            }
+        },
+        "max_hit": 2,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "post_wait_freezes": {
+            "target": [
+                0,
+                0,
+                100,
+                100
+            ],
+            "time": 600,
+            "timeout": 2000
+        },
+        "next": [
+            "ClaimRewardsEnsureWorld"
+        ]
+    },
+
     "ClaimRewardsEntrance": {
         "desc": "领取日常奖励入口",
         "next": [

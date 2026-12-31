@@ -1,0 +1,224 @@
+{
+"claim_rewards": {
+    "ClaimRewardsActivitySwitchToPage2": {
+        "desc": "Android: 探索指南左侧第 2 项=活跃度奖励（模板识别未选中图标；兼容无红点/带红点两种未选中态），点击后进入领取循环",
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    40,
+                    94,
+                    90,
+                    532
+                ],
+                "template": [
+                    "ClaimRewards/ExplorationGuidePage2Tab.png",
+                    "Common/Scene/ExplorationGuide/Page2WithRedDot.png",
+                    "Common/Scene/ExplorationGuide/Page2.png"
+                ],
+                "threshold": 0.7,
+                "order_by": "Score"
+            }
+        },
+        "action": "Click",
+        "target": true,
+        "post_delay": 1000,
+        "next": [
+            "[JumpBack]ClaimRewardsActivityClaimTasks",
+            "[JumpBack]ClaimRewardsActivityGiftBox",
+            "[JumpBack]ClaimRewardsActivityRewardPopupClose",
+            "[JumpBack]ClaimRewardsConfirmPopup",
+            "ClaimRewardsBattlePass"
+        ],
+        "pre_wait_freezes": {
+            "time": 300,
+            "timeout": 3000
+        }
+    },
+    "ClaimRewardsActivityClaimTasks": {
+        "desc": "Android: 活跃度奖励页，OCR 识别卡片上的「领取」并点击（点一次会自动领取其余可领任务）",
+        "recognition": "OCR",
+        "roi": [
+            174,
+            203,
+            988,
+            404
+        ],
+        "expected": [
+            "领取",
+            "領取"
+        ],
+        "threshold": 0.6,
+        "action": "Click",
+        "post_delay": 1000
+    },
+    "ClaimRewardsActivityGiftBox": {
+        "desc": "Android: 活跃度奖励页，匹配未领取礼盒(蓝)点击一次领取全部已达成的活跃度奖励",
+        "recognition": "TemplateMatch",
+        "template": [
+            "ClaimRewards/ActivityGiftBox.png"
+        ],
+        "roi": [
+            420,
+            130,
+            720,
+            70
+        ],
+        "threshold": 0.85,
+        "action": "Click",
+        "post_delay": 1000
+    },
+    "ClaimRewardsBattlePassBackToPage1": {
+        "desc": "Android: 环期赏令/环期任务页左侧第 1 项=历练奖赏（模板识别图标框）",
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    40,
+                    130,
+                    90,
+                    243
+                ],
+                "template": [
+                    "ClaimRewards/BattlePassPage1Tab.png"
+                ],
+                "threshold": 0.7,
+                "order_by": "Score"
+            }
+        },
+        "action": "Click",
+        "target": true,
+        "post_delay": 1000,
+        "next": [
+            "[JumpBack]ClaimRewardsBattlePassRewards",
+            "[JumpBack]ClaimRewardsConfirmPopup",
+            "ClaimRewardsExit"
+        ]
+    },
+    "ClaimRewardsBattlePassSwitchToPage2": {
+        "desc": "Android: 切到环期赏令第二页，保留原模板识别，弹窗出现时先确认",
+        "recognition": "TemplateMatch",
+        "template": [
+            "Common/Scene/BattlePass/Page2.png",
+            "Common/Scene/BattlePass/Page2WithRedDot.png"
+        ],
+        "action": "Click",
+        "post_wait_freezes": 500,
+        "next": [
+            "[JumpBack]ClaimRewardsBattlePassExp",
+            "[JumpBack]ClaimRewardsConfirmPopup",
+            "ClaimRewardsBattlePassBackToPage1"
+        ]
+    },
+    "ClaimRewardsConfirmPopup": {
+        "desc": "Android: 关闭获得奖励弹窗（点确认）",
+        "recognition": "OCR",
+        "roi": [
+            380,
+            480,
+            530,
+            100
+        ],
+        "expected": [
+            "确认",
+            "確認",
+            "確定"
+        ],
+        "threshold": 0.7,
+        "action": "Click",
+        "post_delay": 800
+    },
+    "ClaimRewardsActivityRewardPopupClose": {
+        "desc": "Android: 活跃度礼盒获得物品弹窗：OCR 识别底部「点击空白区域关闭」提示文字，MaaFW Click 自带随机点击该 OCR 框",
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    440,
+                    625,
+                    400,
+                    55
+                ],
+                "expected": [
+                    "点击空白区域关闭",
+                    "點擊空白區域關閉",
+                    "点击空白处关闭",
+                    "点击空白处關閉",
+                    "點擊空白处關閉",
+                    "點擊空白處關閉",
+                    "(?i)Press\\s*empty\\s*area\\s*to\\s*close",
+                    "空白を押して閉じる",
+                    "빈 곳을 터치해 닫기"
+                ],
+                "threshold": 0.5,
+                "only_rec": true
+            }
+        },
+        "action": "Click",
+        "target": true,
+        "post_delay": 700
+    },
+    "ClaimRewardsActivity": {
+        "next": [
+            "ClaimRewardsActivitySwitchToPage2",
+            "ClaimRewardsActivityAlreadyOnPage2",
+            "[JumpBack]SceneAnyEnterExplorationGuideMenu"
+        ]
+    },
+    "ClaimRewardsActivityAlreadyOnPage2": {
+        "desc": "Android: 已在探索指南活跃度奖励页（白色选中页签模板 或 OCR 活跃度），直接进入领取循环",
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    {
+                        "recognition": {
+                            "type": "TemplateMatch",
+                            "param": {
+                                "roi": [
+                                    40,
+                                    94,
+                                    90,
+                                    532
+                                ],
+                                "template": [
+                                    "Common/Scene/ExplorationGuide/Page2White.png",
+                                    "Common/Scene/ExplorationGuide/Page2WhiteWithRedDot.png"
+                                ],
+                                "threshold": 0.8
+                            }
+                        }
+                    },
+                    {
+                        "recognition": {
+                            "type": "OCR",
+                            "param": {
+                                "roi": [
+                                    180,
+                                    130,
+                                    220,
+                                    90
+                                ],
+                                "expected": [
+                                    "活跃度",
+                                    "活躍度"
+                                ],
+                                "threshold": 0.5
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "action": "DoNothing",
+        "post_delay": 500,
+        "next": [
+            "[JumpBack]ClaimRewardsActivityClaimTasks",
+            "[JumpBack]ClaimRewardsActivityGiftBox",
+            "[JumpBack]ClaimRewardsActivityRewardPopupClose",
+            "[JumpBack]ClaimRewardsConfirmPopup",
+            "ClaimRewardsBattlePass"
+        ]
+    }
+}
+}
