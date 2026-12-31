@@ -4,9 +4,17 @@ import time
 import warnings
 from typing import Callable, Optional
 
-import librosa
+try:
+    import librosa
+except Exception:  # audio loopback is unavailable on Android; keep the task importable
+    librosa = None
+
 import numpy as np
-import soundcard as sc
+
+try:
+    import soundcard as sc
+except Exception:
+    sc = None
 
 warnings.filterwarnings("ignore", message="data discontinuity in recording")
 
@@ -43,6 +51,11 @@ class Ear:
         self.threshold = threshold
         self.counter_threshold = counter_threshold
         self.stop_check = stop_check
+
+        if sc is None or librosa is None:
+            raise RuntimeError(
+                "SoundTrigger requires WASAPI loopback (soundcard), which is not available on Android."
+            )
 
         self._running = threading.Event()
         self._thread: Optional[threading.Thread] = None

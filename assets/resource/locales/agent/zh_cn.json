@@ -111,5 +111,18 @@
     "navi.network_positioning_active": "已启用网络定位，正在向在线地图同步角色坐标。",
     "navi.port_unavailable": "在线地图定位启动失败：端口 %s 无法使用，可能已被其他程序占用。请将任务设置和地图设置中的端口都改为同一个空闲端口（例如 14515），然后重新启动任务。",
     "navi.invalid_settings": "在线地图定位设置有误，请检查端口、到达容差和采样间隔。",
-    "navi.failed": "在线地图定位运行失败，请附上日志反馈问题。"
+    "navi.failed": "在线地图定位运行失败，请附上日志反馈问题。",
+    "rhythm.android_adjust_time": "[超强音] 当前时间接近打烊或不在营业时间（03:00-15:00），自动调整时间到 %d:00",
+    "rhythm.android_time_already": "[超强音] 当前时间 %02d:%02d 已可游玩",
+    "rhythm.android_time_done": "[超强音] 时间调整完成",
+    "rhythm.android_enter_prompt": "[超强音] 检测到鼓台交互入口，进入歌曲选择",
+    "rhythm.android_enter_done": "[超强音] 已进入歌曲选择界面",
+    "rhythm.android_search_prompt": "[超强音] 转动镜头寻找鼓台交互入口",
+    "rhythm.android_enter_failed": "[超强音] 未找到鼓台交互入口",
+    "rhythm.android_time_failed": "[超强音] 自动调整时间失败，继续尝试寻找鼓台入口",
+    "rhythm.android_reenter": "[超强音] 重新进入超强音选曲",
+    "rhythm.android_teleport": "[超强音] 附近未找到鼓台入口，传送前往 LiveHouse 并寻路",
+    "rhythm.android_nav_start": "[超强音] 传送到喷泉传送点，开始寻路到 LiveHouse 鼓台",
+    "rhythm.android_nav_done": "[超强音] 已到达 LiveHouse 鼓台附近",
+    "rhythm.android_nav_failed": "[超强音] 寻路未到达目标位置，尝试直接寻找鼓台入口"
 }

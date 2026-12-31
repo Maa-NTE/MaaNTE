@@ -113,5 +113,18 @@
     "navi.network_positioning_active": "네트워크 위치 확인이 활성화되었습니다. 캐릭터 좌표를 온라인 지도에 전송하고 있습니다.",
     "navi.port_unavailable": "온라인 지도 위치 표시를 시작할 수 없습니다. 포트 %s을(를) 사용할 수 없으며 다른 프로그램이 사용 중일 수 있습니다. 작업 설정과 지도 설정의 포트를 동일한 사용 가능한 포트(예: 14515)로 변경한 후 작업을 다시 시작하세요.",
     "navi.invalid_settings": "온라인 지도 위치 표시 설정이 올바르지 않습니다. 포트, 도착 허용 범위, 샘플링 간격을 확인하세요.",
-    "navi.failed": "온라인 지도 위치 표시에 오류가 발생했습니다. 문제를 신고할 때 로그를 첨부해 주세요."
+    "navi.failed": "온라인 지도 위치 표시에 오류가 발생했습니다. 문제를 신고할 때 로그를 첨부해 주세요.",
+    "rhythm.android_adjust_time": "[초강음] 폐점 임박 또는 영업시간 외여서 %d:00으로 시간을 조정합니다",
+    "rhythm.android_time_already": "[초강음] 현재 시간 %02d:%02d은 플레이 가능합니다",
+    "rhythm.android_time_done": "[초강음] 시간 조정 완료",
+    "rhythm.android_enter_prompt": "[초강음] 드럼 상호작용 입구 감지, 곡 선택으로 진입",
+    "rhythm.android_enter_done": "[초강음] 곡 선택 화면 진입 완료",
+    "rhythm.android_search_prompt": "[초강음] 카메라를 돌려 드럼 상호작용 입구 찾기",
+    "rhythm.android_enter_failed": "[초강음] 드럼 상호작용 입구를 찾지 못했습니다",
+    "rhythm.android_time_failed": "[초강음] 시간 자동 조정 실패, 드럼 상호작용 입구를 계속 찾습니다",
+    "rhythm.android_reenter": "[초강음] 초강음 곡 선택 화면에 다시 진입합니다",
+    "rhythm.android_teleport": "[초강음] 근처에 드럼 입구가 없어 LiveHouse로 전송 후 경로 탐색합니다",
+    "rhythm.android_nav_start": "[초강음] 분수 전송 지점으로 이동 후 LiveHouse 드럼으로 경로 탐색을 시작합니다",
+    "rhythm.android_nav_done": "[초강음] LiveHouse 드럼 근처에 도착했습니다",
+    "rhythm.android_nav_failed": "[초강음] 경로 탐색이 목표에 도달하지 못했습니다. 드럼 입구를 직접 찾습니다"
 }

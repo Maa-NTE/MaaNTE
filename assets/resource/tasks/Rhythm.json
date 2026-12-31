@@ -4,6 +4,7 @@
             "name": "Rhythm",
             "label": "$task_rhythm_label",
             "entry": "RhythmEntrance",
+            "controller": ["Android", "Win32", "Win32-Front"],
             "option": [
                 "自动选曲",
                 "自动连打",
@@ -54,7 +55,7 @@
                             "recognition": {
                                 "param": {
                                     "expected": [
-                                        "HeroicAppearance"
+                                        "(?i)Heroic\\s*Appearance"
                                     ]
                                 }
                             }

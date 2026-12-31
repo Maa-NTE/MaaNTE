@@ -113,5 +113,18 @@
     "navi.network_positioning_active": "ネットワーク測位が有効になりました。キャラクターの座標をオンラインマップに送信しています。",
     "navi.port_unavailable": "オンラインマップの位置表示を開始できません：ポート %s を使用できません。他のプログラムが使用している可能性があります。タスク設定とマップ設定のポートを同じ空きポート（例：14515）に変更してから、タスクを再開してください。",
     "navi.invalid_settings": "オンラインマップの位置表示設定に誤りがあります。ポート、到達許容範囲、サンプリング間隔を確認してください。",
-    "navi.failed": "オンラインマップの位置表示でエラーが発生しました。問題を報告する際はログを添付してください。"
+    "navi.failed": "オンラインマップの位置表示でエラーが発生しました。問題を報告する際はログを添付してください。",
+    "rhythm.android_adjust_time": "[超強音] 閉店間際または営業時間外のため、%d:00 に時間を調整します",
+    "rhythm.android_time_already": "[超強音] 現在時刻 %02d:%02d はプレイ可能です",
+    "rhythm.android_time_done": "[超強音] 時間調整完了",
+    "rhythm.android_enter_prompt": "[超強音] ドラム台のインタラクト入口を検出、選曲へ",
+    "rhythm.android_enter_done": "[超強音] 選曲画面に入りました",
+    "rhythm.android_search_prompt": "[超強音] カメラを回してドラム台の入口を探します",
+    "rhythm.android_enter_failed": "[超強音] ドラム台のインタラクト入口が見つかりません",
+    "rhythm.android_time_failed": "[超強音] 時間の自動調整に失敗しました。ドラム台の入口を探します",
+    "rhythm.android_reenter": "[超強音] 超強音の選曲に再度入ります",
+    "rhythm.android_teleport": "[超強音] 近くにドラム台の入口がないため、LiveHouse へ転送して経路探索します",
+    "rhythm.android_nav_start": "[超強音] 噴水転送ポイントへ転送し、LiveHouse のドラム台へ経路探索を開始します",
+    "rhythm.android_nav_done": "[超強音] LiveHouse のドラム台付近に到着しました",
+    "rhythm.android_nav_failed": "[超強音] 経路探索で目標に到達できませんでした。直接ドラム台の入口を探します"
 }

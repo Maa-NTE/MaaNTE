@@ -23,7 +23,7 @@ _DEFAULT_CONFIG: dict[str, Any] = {
         "region_width_multiplier": 4.0,
         "simultaneous_score_margin": 0.04,
         "candidate_threshold_margin": 0.03,
-        "candidate_nms_distance_px": 30.0,
+        "candidate_nms_distance_px": 60.0,
         "max_candidates_per_lane": 4,
         "enabled_lanes": [True, True, True, True],
     },

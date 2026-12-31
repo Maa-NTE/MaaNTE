@@ -24,35 +24,31 @@
             "type": "OCR",
             "param": {
                 "roi": [
-                    603,
-                    508,
-                    70,
-                    45
+                    540,
+                    495,
+                    480,
+                    120
                 ],
                 "expected": [
                     "得分",
                     "(?i)Score",
                     "スコア",
                     "점수"
-                ]
+                ],
+                "threshold": 0.4
             }
         },
         "pre_delay": 0,
         "post_delay": 0
     },
     "RhythmSceneOnSongSelect": {
-        "desc": "判断正在选歌界面",
+        "desc": "判断正在选歌界面（模板或标题 OCR）",
         "recognition": {
-            "type": "TemplateMatch",
+            "type": "Or",
             "param": {
-                "roi": [
-                    0,
-                    0,
-                    80,
-                    80
-                ],
-                "template": [
-                    "auto_rhythm/scene_templates/song_select/logo.png"
+                "any_of": [
+                    "RhythmSceneOnSongSelectTemplate",
+                    "RhythmSceneOnSongSelectOCR"
                 ]
             }
         },
@@ -60,15 +56,15 @@
         "post_delay": 0
     },
     "RhythmSceneStartButton": {
-        "desc": "选歌界面-开始演奏按钮",
+        "desc": "选歌界面-开始演奏按钮（放宽 ROI 适配 Android）",
         "recognition": {
             "type": "OCR",
             "param": {
                 "roi": [
-                    929,
-                    646,
-                    279,
-                    53
+                    880,
+                    630,
+                    380,
+                    70
                 ],
                 "expected": [
                     "开始演奏",
@@ -76,7 +72,8 @@
                     "(?i)Play",
                     "演奏を開始する",
                     "연주 시작"
-                ]
+                ],
+                "threshold": 0.5
             }
         },
         "pre_delay": 0,
@@ -97,6 +94,46 @@
                     "迷星叫",
                     "(?i)Mayoiuta"
                 ]
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0
+    },
+    "RhythmSceneOnSongSelectTemplate": {
+        "desc": "选歌界面左上角 logo 模板（放宽 ROI 适配 Android）",
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    0,
+                    0,
+                    180,
+                    120
+                ],
+                "template": [
+                    "auto_rhythm/scene_templates/song_select/logo.png"
+                ]
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0
+    },
+    "RhythmSceneOnSongSelectOCR": {
+        "desc": "选歌界面左上角「超强音」标题 OCR（Android 兜底）",
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    75,
+                    15,
+                    190,
+                    65
+                ],
+                "expected": [
+                    "超强音",
+                    "超強音"
+                ],
+                "threshold": 0.5
             }
         },
         "pre_delay": 0,

@@ -113,5 +113,18 @@
     "navi.network_positioning_active": "Network positioning is active. Your character's coordinates are being sent to the online map.",
     "navi.port_unavailable": "Live map positioning could not start: port %s is unavailable and may be used by another program. Change the port in both the task settings and map settings to the same unused port (for example, 14515), then restart the task.",
     "navi.invalid_settings": "The live map positioning settings are invalid. Check the port, arrival tolerance, and sampling interval.",
-    "navi.failed": "Live map positioning failed. Please include the logs when reporting the problem."
+    "navi.failed": "Live map positioning failed. Please include the logs when reporting the problem.",
+    "rhythm.android_adjust_time": "[Rhythm] Current time is outside the safe playable window (closing at 15:00), adjusting time to %d:00",
+    "rhythm.android_time_already": "[Rhythm] Current time %02d:%02d is already playable",
+    "rhythm.android_time_done": "[Rhythm] Time adjusted",
+    "rhythm.android_enter_prompt": "[Rhythm] Drum interaction prompt found, entering song select",
+    "rhythm.android_enter_done": "[Rhythm] Song select opened",
+    "rhythm.android_search_prompt": "[Rhythm] Rotating camera to find the drum interaction prompt",
+    "rhythm.android_enter_failed": "[Rhythm] Drum interaction prompt not found",
+    "rhythm.android_time_failed": "[Rhythm] Failed to adjust time automatically, still looking for the drum prompt",
+    "rhythm.android_reenter": "[Rhythm] Re-entering Rhythm song selection",
+    "rhythm.android_teleport": "[Rhythm] Drum prompt not found nearby, teleporting to LiveHouse and navigating",
+    "rhythm.android_nav_start": "[Rhythm] Teleporting to the fountain waypoint and navigating to the LiveHouse drums",
+    "rhythm.android_nav_done": "[Rhythm] Arrived near the LiveHouse drums",
+    "rhythm.android_nav_failed": "[Rhythm] Navigation did not reach the target, trying to find the drum prompt directly"
 }

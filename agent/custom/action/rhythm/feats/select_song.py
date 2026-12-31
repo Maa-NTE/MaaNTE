@@ -1,5 +1,6 @@
 import json
 import logging
+import random
 import time
 from typing import Any
 
@@ -19,6 +20,40 @@ from ..utils.presence import (
 from ..utils.song_selector import SongSelector
 
 logger = logging.getLogger(__name__)
+
+# Android 选曲列表标定区域（1280x720）：X 90..600、Y 125..600；
+# 每次滑动在区域范围内随机起点和落点，且 |ΔY| >= 200。
+_ANDROID_SCROLL_X_RANGE = (90, 600)
+_ANDROID_SCROLL_Y_RANGE = (125, 600)
+_ANDROID_SCROLL_MIN_DY = 200
+
+
+def _scroll_song_list(controller, sd: int) -> None:
+    """在标定列表区域内随机起落滑动一次；sd<0 上滑翻下方，sd>0 下滑翻上方。"""
+    if sd == 0:
+        return
+    x_low, x_high = _ANDROID_SCROLL_X_RANGE
+    y_low, y_high = _ANDROID_SCROLL_Y_RANGE
+    min_dy = _ANDROID_SCROLL_MIN_DY
+    x1 = random.randint(x_low, x_high)
+    x2 = random.randint(x_low, x_high)
+    if sd < 0:
+        y1 = random.randint(y_low + min_dy, y_high)
+        y2 = random.randint(y_low, y1 - min_dy)
+    else:
+        y1 = random.randint(y_low, y_high - min_dy)
+        y2 = random.randint(y1 + min_dy, y_high)
+    duration = random.randint(220, 320)
+    controller.post_swipe(x1, y1, x2, y2, duration=duration).wait()
+    logger.debug(
+        "rhythm select song scroll: (%d,%d)->(%d,%d) duration=%d",
+        x1,
+        y1,
+        x2,
+        y2,
+        duration,
+    )
+    time.sleep(0.15)
 
 
 @AgentServer.custom_action("auto_rhythm_select_song")
@@ -71,12 +106,7 @@ class AutoRhythmSelectSong(CustomAction):
             state, _ = scene_gate.step(context, frame)
 
             if state == STATE_SONG_SELECT:
-                scroll_fn = lambda sx, sy, sd: (
-                    controller.post_swipe(
-                        sx, sy, sx, sy + sd * 100, duration=250
-                    ).wait(),
-                    time.sleep(0.15),
-                )
+                scroll_fn = lambda _sx, _sy, sd: _scroll_song_list(controller, sd)
                 sel_info = song_selector.step(
                     context, frame, controller, scroll_func=scroll_fn
                 )

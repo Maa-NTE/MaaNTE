@@ -4,7 +4,13 @@ import logging
 import time
 from typing import Any, Callable
 
+import cv2
+import numpy as np
+
 logger = logging.getLogger(__name__)
+
+# 单方向连续滑动达到该次数仍未见目标时按“到边界”处理并反向，避免只朝一个方向空滑
+_MAX_SCROLLS_PER_DIRECTION = 12
 
 _SEL_IDLE = "idle"
 _SEL_CLICKING_START = "clicking_start"
@@ -51,6 +57,11 @@ class SongSelector:
         self._one_time_ds: int | None = None
         self._post_scroll_time: float = 0.0
         self._click_reverify_retries: int = 0
+        self._scroll_direction: int = self._scroll_delta if self._scroll_delta != 0 else -1
+        self._pre_scroll_edges: Any | None = None
+        self._last_boundary_check_attempt: int = 0
+        self._boundary_hits: int = 0
+        self._scrolls_in_direction: int = 0
 
         if self._auto_select:
             logger.info("自动选曲启用，将匹配 pipeline 默认歌曲")
@@ -76,6 +87,11 @@ class SongSelector:
         self._one_time_ds = None
         self._post_scroll_time = 0.0
         self._click_reverify_retries = 0
+        self._scroll_direction = self._scroll_delta if self._scroll_delta != 0 else -1
+        self._pre_scroll_edges = None
+        self._last_boundary_check_attempt = 0
+        self._boundary_hits = 0
+        self._scrolls_in_direction = 0
 
     @property
     def state(self) -> str:
@@ -90,6 +106,44 @@ class SongSelector:
         if result and result.hit and result.box:
             return self._box_center(result.box)
         return None
+
+    def _list_edges(self, frame):
+        """取选曲列表 ROI 的边缘图，用于判断滑动后列表是否有位移。"""
+        if frame is None or getattr(frame, "size", 0) == 0:
+            return None
+        try:
+            x, y, w, h = self._song_list_roi
+            frame_h, frame_w = frame.shape[:2]
+            x1 = max(0, min(int(frame_w), int(x)))
+            y1 = max(0, min(int(frame_h), int(y)))
+            x2 = max(x1, min(int(frame_w), int(x + w)))
+            y2 = max(y1, min(int(frame_h), int(y + h)))
+            if x2 - x1 < 8 or y2 - y1 < 8:
+                return None
+            roi = frame[y1:y2, x1:x2]
+            if roi.ndim == 3:
+                if roi.shape[2] == 4:
+                    roi = cv2.cvtColor(roi, cv2.COLOR_BGRA2BGR)
+                gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
+            else:
+                gray = roi
+            small = cv2.resize(gray, (96, 96), interpolation=cv2.INTER_AREA)
+            return cv2.Canny(small, 40, 120).astype("float32")
+        except Exception as exc:
+            logger.debug("选曲列表边缘提取失败: %s", exc)
+            return None
+
+    def _scroll_reached_boundary(self, frame) -> bool:
+        """对比滑动前后列表 ROI 边缘图，几乎无变化认为已经到顶/到底。"""
+        if self._scrolls_in_direction >= _MAX_SCROLLS_PER_DIRECTION:
+            return True
+        current = self._list_edges(frame)
+        previous = self._pre_scroll_edges
+        if current is None or previous is None or current.shape != previous.shape:
+            return False
+        diff = float(np.mean(np.abs(current - previous)))
+        logger.debug("选曲列表滑动后边缘差: %.3f", diff)
+        return diff < 2.0
 
     def _find_start(self, context, frame, threshold) -> tuple[int, int] | None:
         result = context.run_recognition(
@@ -127,12 +181,42 @@ class SongSelector:
                 self._match_loc = match
                 self._consecutive_down_fails = 0
                 self._one_time_ds = None
+                self._pre_scroll_edges = None
+                self._boundary_hits = 0
                 self._click_reverify_retries = 0
                 self._state = _SEL_CLICKING_SONG
-            elif self._scroll_attempts < self._max_scroll_attempts:
-                if self._consecutive_down_fails >= 5 and self._one_time_ds is None:
-                    self._one_time_ds = 1
-                    self._consecutive_down_fails = 0
+                return {"state": self._state, "scroll_attempts": self._scroll_attempts}
+
+            # 当前屏未找到：检查上一次随机滑动是否已经到顶/到底。
+            # 到边界后反向扫一遍；两个方向都到过边界仍未找到才判定失败，避免只朝一个方向空滑。
+            if (
+                self._scroll_attempts > 0
+                and self._scroll_attempts > self._last_boundary_check_attempt
+            ):
+                self._last_boundary_check_attempt = self._scroll_attempts
+                if self._scroll_reached_boundary(frame):
+                    self._boundary_hits += 1
+                    logger.debug(
+                        "选曲列表到达边界: hits=%d attempt=%d direction=%+d",
+                        self._boundary_hits,
+                        self._scroll_attempts,
+                        self._scroll_direction,
+                    )
+                    if self._boundary_hits >= 2:
+                        self._state = _SEL_FAILED
+                        logger.warning(
+                            "已滚动 %d 次并到达列表两端仍未找到目标歌曲，选歌失败",
+                            self._scroll_attempts,
+                        )
+                        return {
+                            "state": self._state,
+                            "scroll_attempts": self._scroll_attempts,
+                        }
+                    self._scroll_direction = -self._scroll_direction
+                    self._scrolls_in_direction = 0
+                    self._pre_scroll_edges = None
+
+            if self._scroll_attempts < self._max_scroll_attempts:
                 self._state = _SEL_SCROLLING
             else:
                 self._state = _SEL_FAILED
@@ -145,16 +229,15 @@ class SongSelector:
         if self._state == _SEL_SCROLLING:
             if now - self._last_action_time < self._click_delay:
                 return {"state": self._state, "action": "waiting"}
-            direction = self._one_time_ds if self._one_time_ds is not None else self._scroll_delta
-            if self._one_time_ds is not None:
-                self._one_time_ds = None
-            else:
-                self._consecutive_down_fails += 1
+            direction = self._scroll_direction if self._scroll_direction != 0 else self._scroll_delta
             if scroll_func is not None:
+                self._pre_scroll_edges = self._list_edges(frame)
                 sx = self._song_list_roi[0] + self._song_list_roi[2] // 2
                 sy = self._song_list_roi[1] + self._song_list_roi[3] // 2
                 scroll_func(sx, sy, direction)
             self._scroll_attempts += 1
+            self._scrolls_in_direction += 1
+            self._consecutive_down_fails += 1
             self._last_action_time = now
             self._post_scroll_time = time.perf_counter()
             self._state = _SEL_SEARCHING

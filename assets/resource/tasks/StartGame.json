@@ -1,0 +1,16 @@
+{
+    "task": [
+        {
+            "name": "StartGame",
+            "label": "$task_start_game_label",
+            "entry": "StartGame",
+            "description": "$task_start_game_desc",
+            "controller": [
+                "Android"
+            ],
+            "group": [
+                "Daily"
+            ]
+        }
+    ]
+}

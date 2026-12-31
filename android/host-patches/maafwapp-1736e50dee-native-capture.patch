@@ -1,0 +1,1437 @@
+diff --git a/app/src/main/java/com/aliothmoon/maafw/bridge/NativeBridgeLib.java b/app/src/main/java/com/aliothmoon/maafw/bridge/NativeBridgeLib.java
+index 2dc50ef..fc3102e 100644
+--- a/app/src/main/java/com/aliothmoon/maafw/bridge/NativeBridgeLib.java
++++ b/app/src/main/java/com/aliothmoon/maafw/bridge/NativeBridgeLib.java
+@@ -31,6 +31,9 @@ public class NativeBridgeLib {
+     // 不能 FastNative：destroy 收尾持锁 join 时，等锁的 binder 线程会拖住 GC
+     public static native void setPreviewSurface(Object surface);
+ 
++    /** 设置预览渲染最小帧间隔（ms），默认 16ms */
++    public static native void setPreviewMinIntervalMs(int intervalMs);
++
+     /** 停渲染线程并断开预览 Surface，会阻塞到线程退出；进程退出前调，否则这块 Surface 下一个特权进程接不上 */
+     public static native void shutdownPreview();
+ 
+diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/RemoteServiceImpl.kt b/app/src/main/java/com/aliothmoon/maafw/remote/RemoteServiceImpl.kt
+index 4ea90df..fac5b33 100644
+--- a/app/src/main/java/com/aliothmoon/maafw/remote/RemoteServiceImpl.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/remote/RemoteServiceImpl.kt
+@@ -402,7 +402,12 @@ class RemoteServiceImpl : RemoteService.Stub() {
+ 
+     override fun setMonitorSurface(surface: Surface?) {
+         Ln.i("$TAG: setMonitorSurface(${surface != null})")
+-        NativeBridgeLib.setPreviewSurface(surface)
++        try {
++            NativeBridgeLib.setPreviewSurface(surface)
++        } finally {
++            // Binder 反序列化会新建 Surface 代理，native 已由 ANativeWindow_fromSurface 增持引用
++            surface?.release()
++        }
+         synchronized(keepAliveLock) {
+             previewKeepAlive = surface != null
+             if (previewKeepAlive) backgroundDisplayId()?.let { PowerController.ensureDisplayAwake(it) }
+diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/internal/PowerController.kt b/app/src/main/java/com/aliothmoon/maafw/remote/internal/PowerController.kt
+index 254846e..45c7c88 100644
+--- a/app/src/main/java/com/aliothmoon/maafw/remote/internal/PowerController.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/remote/internal/PowerController.kt
+@@ -16,6 +16,7 @@ import java.util.concurrent.atomic.AtomicBoolean
+ object PowerController {
+     private const val TAG = "PowerController"
+     private const val USER_ACTIVITY_INTERVAL_MS = 4_000L
++    private const val AWAKE_CHECK_INTERVAL_TICKS = 3
+ 
+     // 不落盘：落盘的标记会被被杀的进程留下，下一个进程 destroy 时把用户自己关的屏强行点亮。
+     // 进程被杀后面板由用户唤醒时系统恢复
+@@ -31,6 +32,12 @@ object PowerController {
+     @VisibleForTesting
+     internal var powerManager: () -> PowerManager = { ServiceManager.getPowerManager() }
+ 
++    @VisibleForTesting
++    internal var sleepMs: (Long) -> Unit = SystemClock::sleep
++
++    @VisibleForTesting
++    internal var sdkInt: () -> Int = { Build.VERSION.SDK_INT }
++
+     /** 判不出按醒着处理，宁可点亮 */
+     @VisibleForTesting
+     internal var systemAwake: () -> Boolean = {
+@@ -126,28 +133,64 @@ object PowerController {
+     }
+ 
+     private fun runKeepAlive() {
++        var lastDisplayId = DefaultDisplayConfig.DISPLAY_NONE
++        var tick = 0
++        var asleepReported = false
+         while (true) {
+             val id = nextKeepAliveDisplay()
+             if (id == DefaultDisplayConfig.DISPLAY_NONE) break
++            if (id != lastDisplayId) {
++                lastDisplayId = id
++                tick = 0
++                asleepReported = false
++            }
+             runCatching { powerManager().userActivity(id) }
+                 .onFailure { Ln.e("$TAG: userActivity failed", it) }
+-            SystemClock.sleep(USER_ACTIVITY_INTERVAL_MS)
++            if (tick > 0 && tick % AWAKE_CHECK_INTERVAL_TICKS == 0) {
++                asleepReported = !ensureKeepAliveDisplayAwake(id, asleepReported)
++            }
++            tick++
++            sleepMs(USER_ACTIVITY_INTERVAL_MS)
+         }
+         Ln.i("$TAG: userActivity keep-alive stopped")
+     }
+ 
++    /** 仅巡检独立电源组；单次熄屏周期内失败后不重复唤醒 */
++    private fun ensureKeepAliveDisplayAwake(displayId: Int, alreadyReportedAsleep: Boolean): Boolean {
++        val sdk = sdkInt()
++        if (sdk < AndroidVersions.API_34_ANDROID_14) return true
++        val ownGroup = runCatching { hasOwnPowerGroup(displayId) }.getOrDefault(false)
++        if (!ownGroup) return true
++        val pm = runCatching { powerManager() }.getOrNull() ?: return true
++        val interactive = runCatching { pm.isScreenOnOrNull(displayId) }.getOrNull()
++        if (interactive != false) return true
++        if (alreadyReportedAsleep) return false
++        if (sdk >= AndroidVersions.API_36_ANDROID_16) {
++            val woke = runCatching { tryWakeDisplay(pm, displayId) }.getOrDefault(false)
++            if (woke) {
++                Ln.w("$TAG: display $displayId fell asleep during keep-alive, woke ok")
++                return true
++            }
++            Ln.w("$TAG: display $displayId fell asleep during keep-alive, wake failed")
++            return false
++        }
++        Ln.w("$TAG: display $displayId asleep during keep-alive (sdk=$sdk cannot per-display wake)")
++        return false
++    }
++
++    private fun tryWakeDisplay(pm: PowerManager, displayId: Int): Boolean =
++        pm.wakeUp(displayId) && pm.isScreenOnOrNull(displayId) == true
++
+     // 仅管独立电源组（同主屏组唤醒会点亮主屏）；14+ 可按屏查交互态，16+ 可按屏唤醒
+     fun ensureDisplayAwake(displayId: Int): Boolean =
+-        ensureDisplayAwake(displayId, Build.VERSION.SDK_INT)
++        ensureDisplayAwake(displayId, sdkInt())
+ 
+     @VisibleForTesting
+     internal fun ensureDisplayAwake(displayId: Int, sdkInt: Int): Boolean {
+         if (sdkInt < AndroidVersions.API_34_ANDROID_14 || !hasOwnPowerGroup(displayId)) return true
+         val pm = runCatching { powerManager() }.getOrNull() ?: return true
+         if (pm.isScreenOnOrNull(displayId) != false) return true
+-        val woke = sdkInt >= AndroidVersions.API_36_ANDROID_16
+-            && pm.wakeUp(displayId)
+-            && pm.isScreenOnOrNull(displayId) == true
++        val woke = sdkInt >= AndroidVersions.API_36_ANDROID_16 && tryWakeDisplay(pm, displayId)
+         Ln.i("$TAG: display $displayId asleep, wake ${if (woke) "ok" else "failed"}")
+         return woke
+     }
+diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/internal/PrimaryDisplayManager.kt b/app/src/main/java/com/aliothmoon/maafw/remote/internal/PrimaryDisplayManager.kt
+index 0a72a56..f10fb49 100644
+--- a/app/src/main/java/com/aliothmoon/maafw/remote/internal/PrimaryDisplayManager.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/remote/internal/PrimaryDisplayManager.kt
+@@ -6,6 +6,7 @@ import android.os.IBinder
+ import android.view.Display
+ import android.view.Surface
+ import com.aliothmoon.maafw.bridge.NativeBridgeLib
++import com.aliothmoon.maafw.constant.DefaultDisplayConfig
+ import com.aliothmoon.maafw.constant.DefaultDisplayConfig.VD_NAME
+ import com.aliothmoon.maafw.third.DisplayInfo
+ import com.aliothmoon.maafw.third.Ln
+@@ -23,6 +24,7 @@ object PrimaryDisplayManager {
+     private val state = AtomicInteger(STATE_IDLE)
+     private val display = AtomicReference<IBinder?>()
+     private val virtualDisplay = AtomicReference<VirtualDisplay?>()
++    private val captureSurface = AtomicReference<Surface?>()
+     private val setup = AtomicBoolean(false)
+ 
+     const val DISPLAY_ID = Display.DEFAULT_DISPLAY
+@@ -93,13 +95,21 @@ object PrimaryDisplayManager {
+             val width = info.size().width()
+             val height = info.size().height()
+             val surface = NativeBridgeLib.setupNativeCapturer(width, height)
++            if (surface == null) {
++                Ln.e("PrimaryDisplayManager start failed: setupNativeCapturer returned null")
++                releaseResources()
++                state.set(STATE_IDLE)
++                return DefaultDisplayConfig.DISPLAY_NONE
++            }
++            captureSurface.getAndSet(surface)?.release()
+             createVirtualDisplay(surface, info)
+             return DISPLAY_ID
+         } catch (t: Throwable) {
+-            // 同虚拟屏：capturer 先于建屏分配，建屏失败要撤；异常照旧抛给调用方
++            Ln.e("PrimaryDisplayManager start failed", t)
++            // 同虚拟屏：capturer 先于建屏分配，建屏失败要撤并回 DISPLAY_NONE
+             runCatching { releaseResources() }.onFailure { Ln.e("release after failed start failed", it) }
+             state.set(STATE_IDLE)
+-            throw t
++            return DefaultDisplayConfig.DISPLAY_NONE
+         }
+     }
+ 
+@@ -117,8 +127,9 @@ object PrimaryDisplayManager {
+     }
+ 
+     private fun releaseResources() {
+-        virtualDisplay.getAndSet(null)?.release()
+-        display.getAndSet(null)?.let { SurfaceControl.destroyDisplay(it) }
++        runCatching { virtualDisplay.getAndSet(null)?.release() }
++        runCatching { display.getAndSet(null)?.let { SurfaceControl.destroyDisplay(it) } }
++        runCatching { captureSurface.getAndSet(null)?.release() }
+         NativeBridgeLib.releaseNativeCapturer()
+     }
+ 
+diff --git a/app/src/main/java/com/aliothmoon/maafw/remote/internal/VirtualDisplayManager.kt b/app/src/main/java/com/aliothmoon/maafw/remote/internal/VirtualDisplayManager.kt
+index 0ae0a5c..37f03ff 100644
+--- a/app/src/main/java/com/aliothmoon/maafw/remote/internal/VirtualDisplayManager.kt
++++ b/app/src/main/java/com/aliothmoon/maafw/remote/internal/VirtualDisplayManager.kt
+@@ -52,6 +52,7 @@ object VirtualDisplayManager {
+     private val displayId = AtomicInteger(DISPLAY_NONE)
+     private val flagTier = AtomicInteger(FLAG_TIER_NONE)
+     private val virtualDisplay = AtomicReference<VirtualDisplay?>()
++    private val captureSurface = AtomicReference<Surface?>()
+ 
+     fun start(): Int = synchronized(DisplayLifecycle.lock) {
+         if (!state.compareAndSet(STATE_IDLE, STATE_CAPTURING)) {
+@@ -95,6 +96,13 @@ object VirtualDisplayManager {
+         try {
+             val cfg = config.get()
+             val surface = NativeBridgeLib.setupNativeCapturer(cfg.width, cfg.height)
++            if (surface == null) {
++                Ln.e("VirtualDisplayManager start failed: setupNativeCapturer returned null")
++                releaseResources()
++                state.set(STATE_IDLE)
++                return DISPLAY_NONE
++            }
++            captureSurface.getAndSet(surface)?.release()
+             createVirtualDisplay(surface, cfg)
+ 
+             Ln.i("VirtualDisplayManager started, displayId=${displayId.get()}")
+@@ -109,7 +117,8 @@ object VirtualDisplayManager {
+     }
+ 
+     private fun releaseResources() {
+-        virtualDisplay.getAndSet(null)?.release()
++        runCatching { virtualDisplay.getAndSet(null)?.release() }
++        runCatching { captureSurface.getAndSet(null)?.release() }
+         NativeBridgeLib.releaseNativeCapturer()
+         displayId.set(DISPLAY_NONE)
+         flagTier.set(FLAG_TIER_NONE)
+diff --git a/app/src/main/native/CMakeLists.txt b/app/src/main/native/CMakeLists.txt
+index 6cb521d..b2d8d6c 100644
+--- a/app/src/main/native/CMakeLists.txt
++++ b/app/src/main/native/CMakeLists.txt
+@@ -14,6 +14,8 @@ add_library(bridge SHARED
+         bridge_internal.h
+         bridge_frame_buffer.h
+         bridge_frame_buffer.cpp
++        bridge_pixels.h
++        bridge_pixels.cpp
+         bridge_preview.h
+         bridge_preview.cpp
+         bridge_capture.h
+@@ -24,6 +26,7 @@ add_library(bridge SHARED
+ set_source_files_properties(
+         bridge.cpp
+         bridge_frame_buffer.cpp
++        bridge_pixels.cpp
+         bridge_preview.cpp
+         bridge_capture.cpp
+         bridge_input.cpp
+diff --git a/app/src/main/native/bridge.cpp b/app/src/main/native/bridge.cpp
+index c3961ad..5600a71 100644
+--- a/app/src/main/native/bridge.cpp
++++ b/app/src/main/native/bridge.cpp
+@@ -19,6 +19,12 @@ static void nativeSetPreviewSurface(JNIEnv *env, jclass clazz, jobject jSurface)
+     SetPreviewSurface(env, jSurface);
+ }
+ 
++static void nativeSetPreviewMinIntervalMs(JNIEnv *env, jclass clazz, jint intervalMs) {
++    (void) env;
++    (void) clazz;
++    SetPreviewMinIntervalMs(static_cast<int>(intervalMs));
++}
++
+ static void nativeShutdownPreview(JNIEnv *env, jclass clazz) {
+     (void) clazz;
+     ShutdownPreview(env);
+@@ -48,6 +54,7 @@ static jboolean nativeBlankFrame(JNIEnv *env, jclass clazz, jlong expectedFrameC
+     if (!BlankFrame(expected)) {
+         return JNI_FALSE;
+     }
++    DiscardPendingCaptureFrame(expected);
+     BlankPreview(expected);
+     return JNI_TRUE;
+ }
+@@ -61,8 +68,9 @@ static JNINativeMethod gMethods[] = {
+         {"ping",                  "()Ljava/lang/String;",        reinterpret_cast<void *>(ping)},
+         {"setupNativeCapturer",   "(II)Landroid/view/Surface;",  reinterpret_cast<void *>(nativeSetupNativeCapturer)},
+         {"releaseNativeCapturer", "()V",                         reinterpret_cast<void *>(nativeReleaseNativeCapturer)},
+-        {"setPreviewSurface",     "(Ljava/lang/Object;)V",       reinterpret_cast<void *>(nativeSetPreviewSurface)},
+-        {"shutdownPreview",       "()V",                         reinterpret_cast<void *>(nativeShutdownPreview)},
++        {"setPreviewSurface",       "(Ljava/lang/Object;)V",       reinterpret_cast<void *>(nativeSetPreviewSurface)},
++        {"setPreviewMinIntervalMs", "(I)V",                        reinterpret_cast<void *>(nativeSetPreviewMinIntervalMs)},
++        {"shutdownPreview",         "()V",                         reinterpret_cast<void *>(nativeShutdownPreview)},
+         {"getFrameBufferBitmap",  "()Landroid/graphics/Bitmap;", reinterpret_cast<void *>(nativeGetFrameBufferBitmap)},
+         {"getFrameCount",         "()J",                         reinterpret_cast<void *>(nativeGetFrameCount)},
+         {"blankFrame",            "(J)Z",                        reinterpret_cast<void *>(nativeBlankFrame)},
+diff --git a/app/src/main/native/bridge_capture.cpp b/app/src/main/native/bridge_capture.cpp
+index 91bad2d..af023a6 100644
+--- a/app/src/main/native/bridge_capture.cpp
++++ b/app/src/main/native/bridge_capture.cpp
+@@ -11,14 +11,19 @@
+ #include <atomic>
+ #include <chrono>
+ #include <cstdio>
++#include <mutex>
+ #include <thread>
+ 
+ struct NativeCapturer {
+     AImageReader *reader = nullptr;
+     ANativeWindow *window = nullptr;
+     AImageReader_ImageListener listener{};
++    std::atomic<bool> closing{false};
++    std::atomic<int> callbacksInFlight{0};
++    std::shared_ptr<std::atomic<int>> liveImages = std::make_shared<std::atomic<int>>(0);
+     int width = 0;
+     int height = 0;
++    media_status_t lastAcquireError = AMEDIA_OK;
+ };
+ 
+ static NativeCapturer *g_capturer = nullptr;
+@@ -44,11 +49,12 @@ static std::atomic<int64_t> g_release_stage_since_ms{0};
+ 
+ // AImageReader_delete 持 reader 锁等回调线程退出，回调里 acquire 也要这把锁
+ // 关闭前须让进行中的回调放完，之后到来的回调不再碰 reader
++static constexpr int64_t kLiveImageWaitTimeoutMs = 1000;
+ static std::atomic<bool> g_closing{false};
+-static std::atomic<int> g_callbacks_in_flight{0};
+-
+-// 一帧预览正常几毫秒画完；等不到多半卡在 swap 上，再等下去会拖到 app 侧判卡重启
+-static constexpr int kPreviewDrainTimeoutMs = 500;
++static std::atomic<int64_t> g_arrived_seq{0};
++static std::mutex g_latest_mutex;
++static ImagePtr g_latest_image;
++static int64_t g_latest_frame_id = 0;
+ 
+ static int64_t NowMs() {
+     using namespace std::chrono;
+@@ -60,35 +66,110 @@ static void EnterReleaseStage(ReleaseStage stage) {
+     g_release_stage.store(stage, std::memory_order_release);
+ }
+ 
+-static void ConsumeLatestImage(AImageReader *reader) {
+-    AImage *image = nullptr;
+-    if (AImageReader_acquireLatestImage(reader, &image) != AMEDIA_OK || !image) {
++static void SetLatestImage(ImagePtr image, int64_t frameId) {
++    ImagePtr stale;
++    {
++        std::lock_guard<std::mutex> lock(g_latest_mutex);
++        stale = std::move(g_latest_image);
++        g_latest_image = std::move(image);
++        g_latest_frame_id = frameId;
++    }
++}
++
++static bool WaitUntilZero(const std::atomic<int> &counter, int64_t timeoutMs = -1) {
++    const int64_t startMs = timeoutMs >= 0 ? NowMs() : 0;
++    while (counter.load(std::memory_order_seq_cst) != 0) {
++        if (timeoutMs >= 0 && (NowMs() - startMs) >= timeoutMs) {
++            return false;
++        }
++        std::this_thread::sleep_for(std::chrono::milliseconds(1));
++    }
++    return true;
++}
++
++static void ConsumeLatestImage(NativeCapturer *capturer, AImageReader *reader) {
++    AImage *rawImage = nullptr;
++    const media_status_t status = AImageReader_acquireLatestImage(reader, &rawImage);
++    if (status != AMEDIA_OK || !rawImage) {
++        // 同一错误只记一次，防逐帧刷屏
++        if (status != AMEDIA_IMGREADER_NO_BUFFER_AVAILABLE && status != capturer->lastAcquireError) {
++            capturer->lastAcquireError = status;
++            LOGW("AImageReader_acquireLatestImage failed: %d", status);
++        }
+         return;
+     }
++    auto live = capturer->liveImages;
++    live->fetch_add(1, std::memory_order_acq_rel);
++    ImagePtr image(rawImage, [live = std::move(live)](AImage *img) {
++        if (img) AImage_delete(img);
++        live->fetch_sub(1, std::memory_order_acq_rel);
++    });
+ 
+-    AHardwareBuffer *hb = nullptr;
+-    if (AImage_getHardwareBuffer(image, &hb) == AMEDIA_OK && hb) {
+-        WriteHardwareBufferToFrame(hb);
++    const int64_t frameId = g_arrived_seq.fetch_add(1, std::memory_order_acq_rel) + 1;
++    SetLatestImage(image, frameId);
++
++    // 先暂存再公开帧号：消费端看到新 frame_count 时 g_latest_image 必然已就位
++    PublishArrivedFrame(frameId);
++    DispatchPreview(image);
++}
++
++ImagePtr PeekLatestImage() {
++    if (g_closing.load(std::memory_order_acquire)) {
++        return nullptr;
++    }
++    std::lock_guard<std::mutex> lock(g_latest_mutex);
++    return g_latest_image;
++}
++
++bool EnsureLatestFrameConverted() {
++    if (g_closing.load(std::memory_order_acquire)) {
++        return false;
++    }
++
++    ImagePtr image;
++    int64_t frameId = 0;
++    {
++        std::lock_guard<std::mutex> lock(g_latest_mutex);
++        image = g_latest_image;
++        frameId = g_latest_frame_id;
++    }
++    if (!image || frameId <= 0) {
++        return false;
+     }
+ 
+-    bool handedOver = false;
+-    if (IsPreviewEnabled()) {
+-        handedOver = DispatchPreview(image);
++    AHardwareBuffer *hb = nullptr;
++    if (AImage_getHardwareBuffer(image.get(), &hb) != AMEDIA_OK || !hb) {
++        return false;
+     }
++    int32_t imageWidth = 0;
++    int32_t imageHeight = 0;
++    AImage_getWidth(image.get(), &imageWidth);
++    AImage_getHeight(image.get(), &imageHeight);
++    return WriteHardwareBufferToFrame(hb, frameId, imageWidth, imageHeight);
++}
+ 
+-    if (!handedOver) {
+-        AImage_delete(image);
++void DiscardPendingCaptureFrame(int64_t expectedFrameCount) {
++    ImagePtr stale;
++    {
++        std::lock_guard<std::mutex> lock(g_latest_mutex);
++        if (g_latest_frame_id <= expectedFrameCount) {
++            stale = std::move(g_latest_image);
++            g_latest_frame_id = 0;
++        }
+     }
+ }
+ 
+ static void onImageAvailable(void *context, AImageReader *reader) {
+-    (void) context;
+-    // 先登记再看标志，与 Release 的先置标志再等归零配对
+-    g_callbacks_in_flight.fetch_add(1);
+-    if (!g_closing.load()) {
+-        ConsumeLatestImage(reader);
++    auto *capturer = static_cast<NativeCapturer *>(context);
++    if (!capturer) {
++        return;
+     }
+-    g_callbacks_in_flight.fetch_sub(1);
++    // 先登记再判关闭；超时泄漏的旧实例永久保持 closing=true
++    capturer->callbacksInFlight.fetch_add(1);
++    if (!capturer->closing.load()) {
++        ConsumeLatestImage(capturer, reader);
++    }
++    capturer->callbacksInFlight.fetch_sub(1);
+ }
+ 
+ jobject SetupNativeCapturer(JNIEnv *env, int width, int height) {
+@@ -99,9 +180,10 @@ jobject SetupNativeCapturer(JNIEnv *env, int width, int height) {
+     g_capturer->width = width;
+     g_capturer->height = height;
+ 
++    g_arrived_seq.store(0, std::memory_order_release);
+     media_status_t status = AImageReader_newWithUsage(
+             width, height, AIMAGE_FORMAT_RGBA_8888,
+-            AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN | AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE, 5,
++            AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN | AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE, 6,
+             &g_capturer->reader);
+     if (status != AMEDIA_OK) {
+         LOGE("AImageReader_newWithUsage failed: %d", status);
+@@ -141,29 +223,38 @@ jobject SetupNativeCapturer(JNIEnv *env, int width, int height) {
+ 
+ void ReleaseNativeCapturer() {
+     if (g_capturer && g_capturer->reader) {
+-        g_closing.store(true);
++        g_closing.store(true, std::memory_order_release);
++        g_capturer->closing.store(true);
+         EnterReleaseStage(RELEASE_DETACH_LISTENER);
+         AImageReader_setImageListener(g_capturer->reader, nullptr);
+         EnterReleaseStage(RELEASE_WAIT_CALLBACK);
+-        while (g_callbacks_in_flight.load() != 0) {
+-            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+-        }
++        WaitUntilZero(g_capturer->callbacksInFlight);
+     }
+ 
+-    // 回调已放完，不会再往队里塞图
++    SetLatestImage(nullptr, 0);
++
++    // 超时连同 capturer 一起泄漏，避免旧 looper 滞后回调 UAF 或串帧
+     EnterReleaseStage(RELEASE_DRAIN_PREVIEW);
+-    const bool previewIdle = DrainPreviewQueue(kPreviewDrainTimeoutMs);
++    DrainPreviewQueue();
+ 
+-    if (g_capturer) {
+-        if (g_capturer->reader && previewIdle) {
+-            EnterReleaseStage(RELEASE_DELETE_READER);
+-            AImageReader_delete(g_capturer->reader);
+-        } else if (g_capturer->reader) {
+-            // 渲染线程卡在 swap 上还攥着这个 reader 的图：删了它回头 AImage_delete 就是 UAF，宁可漏到进程退出
+-            LOGE("ReleaseNativeCapturer: preview still rendering after %dms, leaking the reader", kPreviewDrainTimeoutMs);
++    bool imagesDrained = true;
++    if (g_capturer && g_capturer->liveImages) {
++        imagesDrained = WaitUntilZero(*g_capturer->liveImages, kLiveImageWaitTimeoutMs);
++        if (!imagesDrained) {
++            LOGW("ReleaseNativeCapturer: %d AImage(s) still live after %lldms, leaking reader/capturer",
++                 g_capturer->liveImages->load(std::memory_order_acquire),
++                 static_cast<long long>(kLiveImageWaitTimeoutMs));
+         }
++    }
+ 
+-        delete g_capturer;
++    if (g_capturer) {
++        if (imagesDrained) {
++            if (g_capturer->reader) {
++                EnterReleaseStage(RELEASE_DELETE_READER);
++                AImageReader_delete(g_capturer->reader);
++            }
++            delete g_capturer;
++        }
+         g_capturer = nullptr;
+         LOGI("NativeCapturer released");
+     }
+diff --git a/app/src/main/native/bridge_capture.h b/app/src/main/native/bridge_capture.h
+index 5717fb0..d593322 100644
+--- a/app/src/main/native/bridge_capture.h
++++ b/app/src/main/native/bridge_capture.h
+@@ -3,10 +3,19 @@
+ 
+ #include "bridge_internal.h"
+ 
++#include <media/NdkImage.h>
++
++#include <memory>
+ #include <string>
+ 
++using ImagePtr = std::shared_ptr<AImage>;
++
+ jobject SetupNativeCapturer(JNIEnv *env, int width, int height);
+ void ReleaseNativeCapturer();
++bool EnsureLatestFrameConverted();
++// 没有或正在收尾时为空
++ImagePtr PeekLatestImage();
++void DiscardPendingCaptureFrame(int64_t expectedFrameCount);
+ 
+ // 采集收尾停在哪一步，没在收尾返回空串；卡死诊断用，不加锁
+ std::string DescribeReleaseStage();
+diff --git a/app/src/main/native/bridge_frame_buffer.cpp b/app/src/main/native/bridge_frame_buffer.cpp
+index 02fcf06..3cab123 100644
+--- a/app/src/main/native/bridge_frame_buffer.cpp
++++ b/app/src/main/native/bridge_frame_buffer.cpp
+@@ -1,20 +1,38 @@
+ #include "bridge_frame_buffer.h"
+ 
++#include "bridge_capture.h"
++#include "bridge_pixels.h"
++
+ #include <android/bitmap.h>
+ 
+ #include <atomic>
+ #include <chrono>
++#include <climits>
+ #include <cstdio>
+ #include <cstdlib>
+ #include <cstring>
+ #include <mutex>
+ #include <thread>
+ 
+-#if defined(__ARM_NEON)
++namespace {
++
++constexpr int kMaxGeometryLogs = 8;
++
++struct FrameGeometry {
++    int32_t image_w = 0;
++    int32_t image_h = 0;
++    uint32_t ahb_w = 0;
++    uint32_t ahb_h = 0;
++    uint32_t stride = 0;
++    uint32_t format = 0;
+ 
+-#include <arm_neon.h>
++    bool operator==(const FrameGeometry &o) const {
++        return image_w == o.image_w && image_h == o.image_h && ahb_w == o.ahb_w &&
++               ahb_h == o.ahb_h && stride == o.stride && format == o.format;
++    }
++};
+ 
+-#endif
++} // namespace
+ 
+ static FrameBuffer g_buffers[FRAME_BUFFER_COUNT] = {};
+ static std::atomic<int> g_buffer_states[FRAME_BUFFER_COUNT] = {
+@@ -22,55 +40,30 @@ static std::atomic<int> g_buffer_states[FRAME_BUFFER_COUNT] = {
+ };
+ static std::atomic<int> g_reader_counts[FRAME_BUFFER_COUNT] = {0, 0, 0};
+ static std::atomic<FrameBuffer *> g_read_buffer{nullptr};
+-static std::atomic<int64_t> g_frame_count{0};
++static std::atomic<int64_t> g_arrived_frame_count{0};
++static std::atomic<int64_t> g_published_frame_id{0};
+ static std::atomic<bool> g_frame_buffers_initialized{false};
+ // ReleaseFrameBuffers 正在等的槽位，-1 为没在等
+ static std::atomic<int> g_release_slot{-1};
+-// 写者有两个：采集线程与 BlankFrame。CommitWriteBuffer 先放开状态再发布，两步之间
++static int g_session_epoch = 0;
++static FrameGeometry g_logged_geometry{};
++static int g_geometry_logs = 0;
++// 写者有两个：按需转换（消费端）与 BlankFrame。CommitWriteBuffer 先放开状态再发布，两步之间
+ // 另一个写者能把这块刚写好的缓冲抢去改写，所以写者之间串行；读者不拿这把锁
+ static std::mutex g_write_mutex;
+ 
+-static void ProcessFrameDataV2(
+-        const uint8_t *__restrict src,
+-        uint8_t *__restrict dst_bgr,
+-        int width,
+-        int height,
+-        int src_stride) {
+-    for (int y = 0; y < height; ++y) {
+-        const uint8_t *s = src + static_cast<size_t>(y) * src_stride;
+-        uint8_t *d3 = dst_bgr + y * width * 3;
+-        int x = 0;
+-
+-#if defined(__ARM_NEON)
+-        for (; x <= width - 16; x += 16) {
+-            uint8x16x4_t rgba = vld4q_u8(s);
+-            s += 64;
+-            uint8x16x3_t bgr;
+-            bgr.val[0] = rgba.val[2];
+-            bgr.val[1] = rgba.val[1];
+-            bgr.val[2] = rgba.val[0];
+-            vst3q_u8(d3, bgr);
+-            d3 += 48;
+-        }
+-        for (; x <= width - 8; x += 8) {
+-            uint8x8x4_t rgba = vld4_u8(s);
+-            s += 32;
+-            uint8x8x3_t bgr;
+-            bgr.val[0] = rgba.val[2];
+-            bgr.val[1] = rgba.val[1];
+-            bgr.val[2] = rgba.val[0];
+-            vst3_u8(d3, bgr);
+-            d3 += 24;
+-        }
+-#endif
+-        for (; x < width; ++x) {
+-            d3[0] = s[2];
+-            d3[1] = s[1];
+-            d3[2] = s[0];
+-            s += 4;
+-            d3 += 3;
+-        }
+-    }
++// 首帧和尺寸变化时各记一条，WARN 保证默认日志环落盘
++static void LogFrameGeometryLocked(const AHardwareBuffer_Desc &desc,
++                                   int32_t imageWidth, int32_t imageHeight,
++                                   int targetWidth, int targetHeight) {
++    const FrameGeometry geometry{imageWidth, imageHeight, desc.width, desc.height, desc.stride, desc.format};
++    if (g_geometry_logs >= kMaxGeometryLogs || geometry == g_logged_geometry) return;
++    g_logged_geometry = geometry;
++    ++g_geometry_logs;
++    LOGW("Frame geometry: epoch=%d fb=%dx%d image=%dx%d ahb=%ux%u stride=%u fmt=0x%x usage=0x%llx",
++         g_session_epoch, targetWidth, targetHeight, imageWidth, imageHeight,
++         desc.width, desc.height, desc.stride, desc.format,
++         static_cast<unsigned long long>(desc.usage));
+ }
+ 
+ static int GetBufferIndex(FrameBuffer *buf) {
+@@ -145,7 +138,7 @@ static FrameBuffer *AcquireWriteBuffer() {
+ static constexpr int WRITE_BUFFER_ATTEMPTS = 20;
+ static constexpr auto WRITE_BUFFER_RETRY_INTERVAL = std::chrono::microseconds(500);
+ 
+-// 两块非当前缓冲都被读者占着时等一等：应用退出前的最后一帧丢了就没有下一帧来补
++// 两块非当前缓冲都被读者占着时等一等：真帧等不到下次取帧会重试，黑帧等不到这次就不换
+ static FrameBuffer *AcquireWriteBufferPatiently() {
+     for (int attempt = 0; attempt < WRITE_BUFFER_ATTEMPTS; ++attempt) {
+         if (FrameBuffer *buf = AcquireWriteBuffer()) {
+@@ -221,11 +214,23 @@ static void FillBlankFrame(FrameBuffer *buf) {
+ }
+ 
+ void InitFrameBuffers(int width, int height) {
++    if (width <= 0 || height <= 0 || width > INT_MAX / 3) {
++        LOGE("InitFrameBuffers: invalid dimensions %dx%d", width, height);
++        return;
++    }
++    const size_t stride = static_cast<size_t>(width) * 3u;
++    const size_t heightSz = static_cast<size_t>(height);
++    if (heightSz > SIZE_MAX / stride) {
++        LOGE("InitFrameBuffers: bgrSize overflow %dx%d", width, height);
++        return;
++    }
++    const size_t bgrSize = stride * heightSz;
++
+     if (g_frame_buffers_initialized.load(std::memory_order_acquire)) {
+         ReleaseFrameBuffers();
+     }
+ 
+-    const size_t bgrSize = static_cast<size_t>(width) * height * 3;
++    std::lock_guard<std::mutex> lock(g_write_mutex);
+     for (int i = 0; i < FRAME_BUFFER_COUNT; ++i) {
+         FrameBuffer &buf = g_buffers[i];
+         ReleaseBuffer(&buf);
+@@ -237,7 +242,8 @@ void InitFrameBuffers(int width, int height) {
+                 g_reader_counts[j].store(0, std::memory_order_release);
+             }
+             g_read_buffer.store(nullptr, std::memory_order_release);
+-            g_frame_count.store(0, std::memory_order_release);
++            g_arrived_frame_count.store(0, std::memory_order_release);
++            g_published_frame_id.store(0, std::memory_order_release);
+             return;
+         }
+ 
+@@ -250,19 +256,24 @@ void InitFrameBuffers(int width, int height) {
+         g_reader_counts[i].store(0, std::memory_order_release);
+     }
+ 
++    ++g_session_epoch;
++    g_logged_geometry = FrameGeometry{};
++    g_geometry_logs = 0;
+ 
+     FrameBuffer &seed = g_buffers[0];
+     FillBlankFrame(&seed);
+     g_read_buffer.store(&seed, std::memory_order_release);
+-    g_frame_count.store(0, std::memory_order_release);
++    g_arrived_frame_count.store(0, std::memory_order_release);
++    g_published_frame_id.store(0, std::memory_order_release);
+     g_frame_buffers_initialized.store(true, std::memory_order_release);
+-    LOGI("InitFrameBuffers: Success %dx%d, seeded a blank frame", width, height);
++    LOGI("InitFrameBuffers: Success epoch=%d %dx%d, seeded a blank frame", g_session_epoch, width, height);
+ }
+ 
+ void ReleaseFrameBuffers() {
+     g_frame_buffers_initialized.store(false, std::memory_order_release);
+     g_read_buffer.store(nullptr, std::memory_order_release);
+ 
++    std::lock_guard<std::mutex> lock(g_write_mutex);
+     for (int i = 0; i < FRAME_BUFFER_COUNT; ++i) {
+         g_release_slot.store(i, std::memory_order_release);
+         while (g_buffer_states[i].load(std::memory_order_acquire) == FRAME_STATE_WRITING ||
+@@ -277,7 +288,8 @@ void ReleaseFrameBuffers() {
+     g_release_slot.store(-1, std::memory_order_release);
+ 
+     g_read_buffer.store(nullptr, std::memory_order_release);
+-    g_frame_count.store(0, std::memory_order_release);
++    g_arrived_frame_count.store(0, std::memory_order_release);
++    g_published_frame_id.store(0, std::memory_order_release);
+ }
+ 
+ std::string DescribeFrameBufferRelease() {
+@@ -292,12 +304,39 @@ std::string DescribeFrameBufferRelease() {
+     return buf;
+ }
+ 
+-bool WriteHardwareBufferToFrame(AHardwareBuffer *buffer) {
+-    if (!buffer || !g_frame_buffers_initialized.load(std::memory_order_acquire)) {
++void PublishArrivedFrame(int64_t frameId) {
++    if (frameId <= 0) {
++        return;
++    }
++    g_arrived_frame_count.store(frameId, std::memory_order_release);
++}
++
++bool WriteHardwareBufferToFrame(AHardwareBuffer *buffer, int64_t frameId,
++                                int32_t imageWidth, int32_t imageHeight) {
++    if (!buffer || frameId <= 0 || !g_frame_buffers_initialized.load(std::memory_order_acquire)) {
+         return false;
+     }
+ 
+     std::lock_guard<std::mutex> lock(g_write_mutex);
++    if (!g_frame_buffers_initialized.load(std::memory_order_acquire)) {
++        return false;
++    }
++    if (g_published_frame_id.load(std::memory_order_acquire) >= frameId) {
++        return true;
++    }
++
++    const int targetWidth = g_buffers[0].width;
++    const int targetHeight = g_buffers[0].height;
++    AHardwareBuffer_Desc desc{};
++    AHardwareBuffer_describe(buffer, &desc);
++    LogFrameGeometryLocked(desc, imageWidth, imageHeight, targetWidth, targetHeight);
++    if (desc.width < static_cast<uint32_t>(targetWidth) ||
++        desc.height < static_cast<uint32_t>(targetHeight) ||
++        desc.stride < desc.width ||
++        desc.stride > static_cast<uint32_t>(SIZE_MAX / 4u)) {
++        return false;
++    }
++
+     FrameBuffer *target = AcquireWriteBufferPatiently();
+     if (!target) {
+         return false;
+@@ -309,19 +348,26 @@ bool WriteHardwareBufferToFrame(AHardwareBuffer *buffer) {
+         MarkBufferFree(target);
+         return false;
+     }
++    if (!srcAddr) {
++        AHardwareBuffer_unlock(buffer, nullptr);
++        MarkBufferFree(target);
++        return false;
++    }
+ 
+-    AHardwareBuffer_Desc desc;
+-    AHardwareBuffer_describe(buffer, &desc);
+     ProcessFrameDataV2(static_cast<uint8_t *>(srcAddr), target->bgr_data, target->width,
+-                       target->height, static_cast<int>(desc.stride) * 4);
++                       target->height, static_cast<size_t>(desc.stride) * 4u);
+     AHardwareBuffer_unlock(buffer, nullptr);
+ 
+-    target->frame_count = g_frame_count.fetch_add(1, std::memory_order_acq_rel) + 1;
+-    return CommitWriteBuffer(target);
++    target->frame_count = frameId;
++    if (!CommitWriteBuffer(target)) {
++        return false;
++    }
++    g_published_frame_id.store(frameId, std::memory_order_release);
++    return true;
+ }
+ 
+ int64_t GetFrameCount() {
+-    return g_frame_count.load(std::memory_order_acquire);
++    return g_arrived_frame_count.load(std::memory_order_acquire);
+ }
+ 
+ bool BlankFrame(int64_t expectedFrameCount) {
+@@ -331,7 +377,8 @@ bool BlankFrame(int64_t expectedFrameCount) {
+ 
+     std::lock_guard<std::mutex> lock(g_write_mutex);
+     // 调用方下结论之后来过真帧：那一帧才是屏上现在的样子，盖成黑帧它又不再重绘就一直黑下去
+-    if (g_frame_count.load(std::memory_order_acquire) != expectedFrameCount) {
++    if (g_arrived_frame_count.load(std::memory_order_acquire) != expectedFrameCount ||
++        g_published_frame_id.load(std::memory_order_acquire) > expectedFrameCount) {
+         return false;
+     }
+ 
+@@ -339,7 +386,8 @@ bool BlankFrame(int64_t expectedFrameCount) {
+     if (!current) {
+         return false;
+     }
+-    const bool alreadyBlank = current->frame_count == BLANK_FRAME_COUNT;
++    const bool alreadyBlank = current->frame_count == BLANK_FRAME_COUNT &&
++                              g_published_frame_id.load(std::memory_order_acquire) >= expectedFrameCount;
+     UnlockFrame(current);
+     if (alreadyBlank) {
+         return false;
+@@ -349,13 +397,19 @@ bool BlankFrame(int64_t expectedFrameCount) {
+     if (!blank) {
+         return false;
+     }
+-    // 不动 g_frame_count：awaitFirstFrame 与帧率估算都拿它当「来过真帧」
++    // 不动 g_arrived_frame_count：awaitFirstFrame 与帧率估算都拿它当「来过真帧」
+     FillBlankFrame(blank);
+-    return CommitWriteBuffer(blank);
++    if (!CommitWriteBuffer(blank)) {
++        return false;
++    }
++    g_published_frame_id.store(expectedFrameCount, std::memory_order_release);
++    return true;
+ }
+ 
+ BRIDGE_API FrameInfo GetLockedPixels() {
+     FrameInfo result = {0};
++    // 同进程按需转换：只有识别或截图来取帧时才把最新 AImage 转成 BGR
++    EnsureLatestFrameConverted();
+     const FrameBuffer *frame = LockCurrentFrame();
+     if (!frame) {
+         return result;
+@@ -431,15 +485,18 @@ static jobject BuildArgb8888BitmapFromBgr(JNIEnv *env, const uint8_t *bgr, int w
+ 
+     uint8_t *dst = static_cast<uint8_t *>(pixels);
+     const uint8_t *src = bgr;
++    const size_t srcRowBytes = static_cast<size_t>(width) * 3u;
+     for (int y = 0; y < height; ++y) {
++        const uint8_t *s = src + static_cast<size_t>(y) * srcRowBytes;
++        uint8_t *d = dst + static_cast<size_t>(y) * info.stride;
+         for (int x = 0; x < width; ++x) {
+-            dst[x * 4 + 0] = src[x * 3 + 2];
+-            dst[x * 4 + 1] = src[x * 3 + 1];
+-            dst[x * 4 + 2] = src[x * 3 + 0];
+-            dst[x * 4 + 3] = 255;
++            d[0] = s[2];
++            d[1] = s[1];
++            d[2] = s[0];
++            d[3] = 255;
++            s += 3;
++            d += 4;
+         }
+-        dst += info.stride;
+-        src += static_cast<size_t>(width) * 3;
+     }
+     AndroidBitmap_unlockPixels(env, bitmap);
+     return bitmap;
+diff --git a/app/src/main/native/bridge_frame_buffer.h b/app/src/main/native/bridge_frame_buffer.h
+index d2c35eb..33024cd 100644
+--- a/app/src/main/native/bridge_frame_buffer.h
++++ b/app/src/main/native/bridge_frame_buffer.h
+@@ -5,6 +5,7 @@
+ 
+ #include <android/hardware_buffer.h>
+ 
++#include <cstdint>
+ #include <string>
+ 
+ typedef enum {
+@@ -26,7 +27,9 @@ typedef struct {
+ void InitFrameBuffers(int width, int height);
+ void ReleaseFrameBuffers();
+ std::string DescribeFrameBufferRelease();
+-bool WriteHardwareBufferToFrame(AHardwareBuffer *buffer);
++void PublishArrivedFrame(int64_t frameId);
++bool WriteHardwareBufferToFrame(AHardwareBuffer *buffer, int64_t frameId,
++                                int32_t imageWidth, int32_t imageHeight);
+ jobject CreateFrameBufferBitmap(JNIEnv *env);
+ int64_t GetFrameCount();
+ 
+diff --git a/app/src/main/native/bridge_pixels.cpp b/app/src/main/native/bridge_pixels.cpp
+new file mode 100644
+index 0000000..5d4e5e8
+--- /dev/null
++++ b/app/src/main/native/bridge_pixels.cpp
+@@ -0,0 +1,86 @@
++#include "bridge_pixels.h"
++
++#if defined(__aarch64__)
++#include <arm_neon.h>
++#elif defined(__SSSE3__)
++#include <tmmintrin.h>
++#endif
++
++#if defined(__aarch64__) || defined(__SSSE3__)
++// 16 像素：恰读 64 字节写 48 字节，无对齐要求
++static inline void RgbaToBgr16(const uint8_t *s, uint8_t *dst) {
++#if defined(__aarch64__)
++    // 输出字节 i 取输入 4*(i/3)+2-i%3，三个查表窗口起点 0/16/32
++    constexpr uint8x16_t k0 = {2, 1, 0, 6, 5, 4, 10, 9, 8, 14, 13, 12, 18, 17, 16, 22};
++    constexpr uint8x16_t k1 = {5, 4, 10, 9, 8, 14, 13, 12, 18, 17, 16, 22, 21, 20, 26, 25};
++    constexpr uint8x16_t k2 = {8, 14, 13, 12, 18, 17, 16, 22, 21, 20, 26, 25, 24, 30, 29, 28};
++    const auto a = vld1q_u8(s);
++    const auto b = vld1q_u8(s + 16);
++    const auto c = vld1q_u8(s + 32);
++    const auto d = vld1q_u8(s + 48);
++    vst1q_u8(dst, vqtbl2q_u8({a, b}, k0));
++    vst1q_u8(dst + 16, vqtbl2q_u8({b, c}, k1));
++    vst1q_u8(dst + 32, vqtbl2q_u8({c, d}, k2));
++#else
++    // 每组去 alpha 剩 12 字节，空位依次放偏移 0/4/8/12，相邻两组一次 PALIGNR 拼满 16 字节
++    const auto a = _mm_shuffle_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i *>(s)),
++            _mm_setr_epi8(-1, -1, -1, -1, 2, 1, 0, 6, 5, 4, 10, 9, 8, 14, 13, 12));
++    const auto b = _mm_shuffle_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i *>(s + 16)),
++            _mm_setr_epi8(2, 1, 0, 6, -1, -1, -1, -1, 5, 4, 10, 9, 8, 14, 13, 12));
++    const auto c = _mm_shuffle_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i *>(s + 32)),
++            _mm_setr_epi8(2, 1, 0, 6, 5, 4, 10, 9, -1, -1, -1, -1, 8, 14, 13, 12));
++    const auto d = _mm_shuffle_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i *>(s + 48)),
++            _mm_setr_epi8(2, 1, 0, 6, 5, 4, 10, 9, 8, 14, 13, 12, -1, -1, -1, -1));
++    _mm_storeu_si128(reinterpret_cast<__m128i *>(dst), _mm_alignr_epi8(b, a, 4));
++    _mm_storeu_si128(reinterpret_cast<__m128i *>(dst + 16), _mm_alignr_epi8(c, b, 8));
++    _mm_storeu_si128(reinterpret_cast<__m128i *>(dst + 32), _mm_alignr_epi8(d, c, 12));
++#endif
++}
++#endif
++
++void ProcessFrameDataV2(
++        const uint8_t *__restrict src,
++        uint8_t *__restrict dst_bgr,
++        int width,
++        int height,
++        size_t src_stride) {
++    for (int y = 0; y < height; ++y) {
++        const uint8_t *s = src + static_cast<size_t>(y) * src_stride;
++        uint8_t *d3 = dst_bgr + static_cast<size_t>(y) * width * 3;
++        int x = 0;
++
++#if defined(__aarch64__) || defined(__SSSE3__)
++        // 每轮两组独立的 16 像素
++        for (; x <= width - 32; x += 32) {
++            RgbaToBgr16(s, d3);
++            RgbaToBgr16(s + 64, d3 + 48);
++            s += 128;
++            d3 += 96;
++        }
++        if (x <= width - 16) {
++            RgbaToBgr16(s, d3);
++            s += 64;
++            d3 += 48;
++            x += 16;
++        }
++#endif
++#if defined(__aarch64__)
++        if (x <= width - 8) {
++            x += 8;
++            const auto rgba = vld4_u8(s);
++            const uint8x8x3_t bgr = {rgba.val[2], rgba.val[1], rgba.val[0]};
++            vst3_u8(d3, bgr);
++            s += 32;
++            d3 += 24;
++        }
++#endif
++        // 余下逐像素
++        for (; x < width; ++x) {
++            d3[0] = s[2];
++            d3[1] = s[1];
++            d3[2] = s[0];
++            s += 4;
++            d3 += 3;
++        }
++    }
++}
+diff --git a/app/src/main/native/bridge_pixels.h b/app/src/main/native/bridge_pixels.h
+new file mode 100644
+index 0000000..ab41dce
+--- /dev/null
++++ b/app/src/main/native/bridge_pixels.h
+@@ -0,0 +1,11 @@
++#ifndef MAAFW_BRIDGE_PIXELS_H
++#define MAAFW_BRIDGE_PIXELS_H
++
++#include <cstddef>
++#include <cstdint>
++
++// RGBA_8888 → 紧密 BGR，src_stride 单位字节，输入输出不可重叠
++void ProcessFrameDataV2(const uint8_t *__restrict src, uint8_t *__restrict dst_bgr,
++                        int width, int height, size_t src_stride);
++
++#endif // MAAFW_BRIDGE_PIXELS_H
+diff --git a/app/src/main/native/bridge_preview.cpp b/app/src/main/native/bridge_preview.cpp
+index cca9171..9597f20 100644
+--- a/app/src/main/native/bridge_preview.cpp
++++ b/app/src/main/native/bridge_preview.cpp
+@@ -16,7 +16,7 @@
+ #include <chrono>
+ #include <condition_variable>
+ #include <mutex>
+-#include <queue>
++#include <pthread.h>
+ #include <thread>
+ 
+ static PFNEGLGETNATIVECLIENTBUFFERANDROIDPROC eglGetNativeClientBufferANDROID = nullptr;
+@@ -32,8 +32,14 @@ struct EGLState {
+     EGLSurface surface = EGL_NO_SURFACE;
+     GLuint program = 0;
+     GLuint textureId = 0;
++    GLint posLoc = -1;
++    GLint texLoc = -1;
+ };
+ 
++static constexpr int64_t kDefaultPreviewMinIntervalMs = 16;
++static constexpr int64_t kDefaultPreviewMinIntervalNs = kDefaultPreviewMinIntervalMs * 1000LL * 1000LL;
++static std::atomic<int64_t> g_previewMinIntervalNs{kDefaultPreviewMinIntervalNs};
++
+ static const char *VERTEX_SHADER = R"(
+ attribute vec4 vPosition;
+ attribute vec2 vTexCoord;
+@@ -54,22 +60,19 @@ void main() {
+ }
+ )";
+ 
+-static jobject g_previewSurfaceObj = nullptr;
+ static std::mutex g_previewMutex;
+ static std::atomic<bool> g_hasPreview{false};
+ 
+ static EGLState g_eglState;
+ static std::thread g_renderThread;
+-static std::queue<AImage *> g_renderQueue;
++static ImagePtr g_pendingImage;
+ static std::mutex g_renderMutex;
+ static std::condition_variable g_renderCv;
+ static std::atomic<bool> g_renderThreadRunning{false};
+ static ANativeWindow *g_pendingWindow = nullptr;
+ static bool g_pendingDetach = false;
+ static bool g_pendingBlank = false;
+-// 渲染线程出了队、还没 AImage_delete 的那张；它借的 AHardwareBuffer 随 reader 一起失效
+-static AImage *g_renderingImage = nullptr;
+-static std::condition_variable g_renderDoneCv;
++static uint64_t g_intervalEpoch = 0;
+ 
+ static GLuint LoadShader(GLenum type, const char *source) {
+     GLuint shader = glCreateShader(type);
+@@ -78,13 +81,6 @@ static GLuint LoadShader(GLenum type, const char *source) {
+     return shader;
+ }
+ 
+-static void DrainPreviewQueueLocked() {
+-    while (!g_renderQueue.empty()) {
+-        AImage_delete(g_renderQueue.front());
+-        g_renderQueue.pop();
+-    }
+-}
+-
+ /** display 是进程级单例，eglTerminate 会把它整个作废，下一次 eglInitialize 得把驱动重新拉起来 */
+ static bool EnsureEglDisplay() {
+     if (g_eglState.display != EGL_NO_DISPLAY) {
+@@ -153,6 +149,8 @@ static void EnsureGlObjects() {
+ 
+     g_eglState.program = program;
+     g_eglState.textureId = textureId;
++    g_eglState.posLoc = glGetAttribLocation(program, "vPosition");
++    g_eglState.texLoc = glGetAttribLocation(program, "vTexCoord");
+ }
+ 
+ /** EGLSurface 必须先于 ANativeWindow_release 销毁 */
+@@ -209,8 +207,6 @@ static bool AttachWindow(ANativeWindow *window) {
+     eglQuerySurface(g_eglState.display, surface, EGL_WIDTH, &width);
+     eglQuerySurface(g_eglState.display, surface, EGL_HEIGHT, &height);
+     glViewport(0, 0, width, height);
+-
+-    eglMakeCurrent(g_eglState.display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+     return true;
+ }
+ 
+@@ -240,8 +236,12 @@ static bool MakeSurfaceCurrent(const char *caller) {
+     return true;
+ }
+ 
+-static void ReleaseCurrent() {
+-    eglMakeCurrent(g_eglState.display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
++static bool EnsureSurfaceCurrent(const char *caller) {
++    if (eglGetCurrentSurface(EGL_DRAW) == g_eglState.surface &&
++        eglGetCurrentContext() == g_eglState.context) {
++        return true;
++    }
++    return MakeSurfaceCurrent(caller);
+ }
+ 
+ static void RenderPreview(AHardwareBuffer *hb) {
+@@ -252,8 +252,7 @@ static void RenderPreview(AHardwareBuffer *hb) {
+         !eglDestroyImageKHR || !glEGLImageTargetTexture2DOES) {
+         return;
+     }
+-
+-    if (!MakeSurfaceCurrent("RenderPreview")) {
++    if (!EnsureSurfaceCurrent("RenderPreview")) {
+         return;
+     }
+ 
+@@ -263,58 +262,72 @@ static void RenderPreview(AHardwareBuffer *hb) {
+                                           EGL_NATIVE_BUFFER_ANDROID, clientBuffer, attrs);
+     if (image == EGL_NO_IMAGE_KHR) {
+         LOGE("RenderPreview: eglCreateImageKHR failed");
+-        ReleaseCurrent();
+         return;
+     }
+ 
+     glBindTexture(GL_TEXTURE_EXTERNAL_OES, g_eglState.textureId);
+     glEGLImageTargetTexture2DOES(GL_TEXTURE_EXTERNAL_OES, image);
+ 
+-    glClear(GL_COLOR_BUFFER_BIT);
+-    GLfloat vertices[] = {-1, 1, -1, -1, 1, 1, 1, -1};
+-    GLfloat texCoords[] = {0, 0, 0, 1, 1, 0, 1, 1};
++    static constexpr GLfloat vertices[] = {-1, 1, -1, -1, 1, 1, 1, -1};
++    static constexpr GLfloat texCoords[] = {0, 0, 0, 1, 1, 0, 1, 1};
+ 
+-    GLint posLoc = glGetAttribLocation(g_eglState.program, "vPosition");
+-    GLint texLoc = glGetAttribLocation(g_eglState.program, "vTexCoord");
+-
+-    glEnableVertexAttribArray(posLoc);
+-    glVertexAttribPointer(posLoc, 2, GL_FLOAT, GL_FALSE, 0, vertices);
+-    glEnableVertexAttribArray(texLoc);
+-    glVertexAttribPointer(texLoc, 2, GL_FLOAT, GL_FALSE, 0, texCoords);
++    glEnableVertexAttribArray(g_eglState.posLoc);
++    glVertexAttribPointer(g_eglState.posLoc, 2, GL_FLOAT, GL_FALSE, 0, vertices);
++    glEnableVertexAttribArray(g_eglState.texLoc);
++    glVertexAttribPointer(g_eglState.texLoc, 2, GL_FLOAT, GL_FALSE, 0, texCoords);
+ 
+     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+     eglSwapBuffers(g_eglState.display, g_eglState.surface);
+ 
+     eglDestroyImageKHR(g_eglState.display, image);
+-    ReleaseCurrent();
+ }
+ 
+ static void RenderBlank() {
+-    if (g_eglState.surface == EGL_NO_SURFACE || !MakeSurfaceCurrent("RenderBlank")) {
++    if (g_eglState.surface == EGL_NO_SURFACE || !EnsureSurfaceCurrent("RenderBlank")) {
+         return;
+     }
+ 
+     glClearColor(0, 0, 0, 1);
+     glClear(GL_COLOR_BUFFER_BIT);
+     eglSwapBuffers(g_eglState.display, g_eglState.surface);
+-    ReleaseCurrent();
+ }
+ 
+ static void RenderLoop() {
++    pthread_setname_np(pthread_self(), "maa-preview");
+     ANativeWindow *window = nullptr;
++    bool hasRendered = false;
++    std::chrono::steady_clock::time_point lastRenderTime{};
+ 
+     while (g_renderThreadRunning.load(std::memory_order_acquire)) {
+-        AImage *image = nullptr;
++        ImagePtr image;
+         ANativeWindow *nextWindow = nullptr;
+         bool detach = false;
+         bool blank = false;
+         {
+             std::unique_lock<std::mutex> lock(g_renderMutex);
+-            g_renderCv.wait(lock, [] {
++            auto hasControlEvent = [] {
+                 return !g_renderThreadRunning.load(std::memory_order_acquire) ||
+-                       !g_renderQueue.empty() || g_pendingWindow != nullptr || g_pendingDetach ||
+-                       g_pendingBlank;
+-            });
++                       g_pendingWindow != nullptr || g_pendingDetach || g_pendingBlank;
++            };
++            for (;;) {
++                g_renderCv.wait(lock, [&] {
++                    return hasControlEvent() || g_pendingImage != nullptr;
++                });
++                if (hasControlEvent() || !hasRendered) {
++                    break;
++                }
++                const auto minInterval = std::chrono::nanoseconds(
++                        g_previewMinIntervalNs.load(std::memory_order_relaxed));
++                const auto deadline = lastRenderTime + minInterval;
++                if (std::chrono::steady_clock::now() >= deadline) {
++                    break;
++                }
++                const uint64_t epoch = g_intervalEpoch;
++                g_renderCv.wait_until(lock, deadline, [&] {
++                    return hasControlEvent() || g_pendingImage == nullptr ||
++                           g_intervalEpoch != epoch;
++                });
++            }
+ 
+             if (!g_renderThreadRunning.load(std::memory_order_acquire)) {
+                 break;
+@@ -326,12 +339,7 @@ static void RenderLoop() {
+             g_pendingWindow = nullptr;
+             blank = g_pendingBlank;
+             g_pendingBlank = false;
+-
+-            if (!g_renderQueue.empty()) {
+-                image = g_renderQueue.front();
+-                g_renderQueue.pop();
+-                g_renderingImage = image;
+-            }
++            image = std::move(g_pendingImage);
+         }
+ 
+         // EGL 只在这条线程上动
+@@ -341,6 +349,7 @@ static void RenderLoop() {
+                 ANativeWindow_release(window);
+                 window = nullptr;
+             }
++            hasRendered = false;
+         }
+         if (nextWindow) {
+             window = nextWindow;
+@@ -356,15 +365,11 @@ static void RenderLoop() {
+         }
+         if (image) {
+             AHardwareBuffer *hb = nullptr;
+-            if (AImage_getHardwareBuffer(image, &hb) == AMEDIA_OK && hb) {
++            if (AImage_getHardwareBuffer(image.get(), &hb) == AMEDIA_OK && hb) {
++                lastRenderTime = std::chrono::steady_clock::now();
++                hasRendered = true;
+                 RenderPreview(hb);
+             }
+-            AImage_delete(image);
+-            {
+-                std::lock_guard<std::mutex> lock(g_renderMutex);
+-                g_renderingImage = nullptr;
+-            }
+-            g_renderDoneCv.notify_all();
+         }
+     }
+ 
+@@ -381,21 +386,10 @@ static void RenderLoop() {
+ void SetPreviewSurface(JNIEnv *env, jobject jSurface) {
+     std::lock_guard<std::mutex> lock(g_previewMutex);
+ 
+-    if (g_previewSurfaceObj && env && env->IsSameObject(jSurface, g_previewSurfaceObj)) {
+-        return;
+-    }
+-
+-    if (g_previewSurfaceObj && env) {
+-        env->DeleteGlobalRef(g_previewSurfaceObj);
+-        g_previewSurfaceObj = nullptr;
+-    }
+-
+     ANativeWindow *window = nullptr;
+     if (jSurface && env) {
+         window = ANativeWindow_fromSurface(env, jSurface);
+-        if (window) {
+-            g_previewSurfaceObj = env->NewGlobalRef(jSurface);
+-        } else {
++        if (!window) {
+             LOGE("SetPreviewSurface: ANativeWindow_fromSurface failed");
+         }
+     }
+@@ -403,8 +397,15 @@ void SetPreviewSurface(JNIEnv *env, jobject jSurface) {
+     g_hasPreview.store(window != nullptr, std::memory_order_release);
+ 
+     {
++        // drained 须在解锁后、join 前析构
++        ImagePtr drained;
+         std::lock_guard<std::mutex> queueLock(g_renderMutex);
+-        DrainPreviewQueueLocked();
++        drained = std::move(g_pendingImage);
++        // 静止画面没有新合成就没有回调，换上新窗口要拿手上那帧补画，否则一直黑到应用自己重绘；
++        // 持着队列锁取，迟到的旧帧才不会盖掉刚入队的新帧
++        if (window) {
++            g_pendingImage = PeekLatestImage();
++        }
+         if (g_pendingWindow) {
+             ANativeWindow_release(g_pendingWindow);
+         }
+@@ -422,19 +423,31 @@ void SetPreviewSurface(JNIEnv *env, jobject jSurface) {
+     g_renderCv.notify_all();
+ }
+ 
++void SetPreviewMinIntervalMs(int intervalMs) {
++    const int64_t clampedMs =
++            intervalMs < kDefaultPreviewMinIntervalMs ? kDefaultPreviewMinIntervalMs : intervalMs;
++    const int64_t nextNs = clampedMs * 1000LL * 1000LL;
++    const int64_t prevNs = g_previewMinIntervalNs.exchange(nextNs, std::memory_order_relaxed);
++    if (nextNs < prevNs) {
++        {
++            std::lock_guard<std::mutex> lock(g_renderMutex);
++            g_intervalEpoch++;
++        }
++        g_renderCv.notify_one();
++    }
++}
++
+ void ShutdownPreview(JNIEnv *env) {
+     // 不走 SetPreviewSurface(nullptr)：它会让渲染线程先拆窗口，收摊那一帧黑屏就没处画了
+     std::lock_guard<std::mutex> lock(g_previewMutex);
++    (void) env;
+     g_hasPreview.store(false, std::memory_order_release);
+-    if (g_previewSurfaceObj && env) {
+-        env->DeleteGlobalRef(g_previewSurfaceObj);
+-        g_previewSurfaceObj = nullptr;
+-    }
+     bool wasRunning;
+     {
+-        // 停止标志在锁里改：渲染线程在同一把锁下判条件，锁外改会卡进它「判完还没睡下」的缝里丢通知
++        // drained 在解锁后、join 前析构；锁内改停止标志防丢通知
++        ImagePtr drained;
+         std::lock_guard<std::mutex> queueLock(g_renderMutex);
+-        DrainPreviewQueueLocked();
++        drained = std::move(g_pendingImage);
+         if (g_pendingWindow) {
+             ANativeWindow_release(g_pendingWindow);
+             g_pendingWindow = nullptr;
+@@ -450,48 +463,31 @@ void ShutdownPreview(JNIEnv *env) {
+     }
+ }
+ 
+-bool IsPreviewEnabled() {
+-    return g_hasPreview.load(std::memory_order_acquire);
+-}
+-
+-bool DispatchPreview(AImage *image) {
++void DispatchPreview(const ImagePtr &image) {
+     if (!image || !g_hasPreview.load(std::memory_order_acquire)) {
+-        return false;
+-    }
+-
+-    static auto lastDispatchTime = std::chrono::steady_clock::now();
+-    auto now = std::chrono::steady_clock::now();
+-    if (std::chrono::duration_cast<std::chrono::milliseconds>(now - lastDispatchTime).count() <
+-        16) {
+-        return false;
++        return;
+     }
+-    lastDispatchTime = now;
+ 
+-    AImage *imageToDelete = nullptr;
++    bool shouldNotify = false;
+     {
++        ImagePtr stale;
+         std::lock_guard<std::mutex> lock(g_renderMutex);
+         if (!g_hasPreview.load(std::memory_order_acquire)) {
+-            return false;
+-        }
+-        if (!g_renderQueue.empty()) {
+-            imageToDelete = g_renderQueue.front();
+-            g_renderQueue.pop();
++            return;
+         }
+-        g_renderQueue.push(image);
++        shouldNotify = (g_pendingImage == nullptr);
++        stale = std::move(g_pendingImage);
++        g_pendingImage = image;
+     }
+-    if (imageToDelete) {
+-        AImage_delete(imageToDelete);
++    if (shouldNotify) {
++        g_renderCv.notify_one();
+     }
+-    g_renderCv.notify_one();
+-    return true;
+ }
+ 
+-bool DrainPreviewQueue(int timeoutMs) {
+-    std::unique_lock<std::mutex> lock(g_renderMutex);
+-    DrainPreviewQueueLocked();
+-    // 只清队列不够：渲染线程出队后就放了锁，正在画的那张还攥着 reader 的缓冲
+-    return g_renderDoneCv.wait_for(lock, std::chrono::milliseconds(timeoutMs),
+-                                   [] { return g_renderingImage == nullptr; });
++void DrainPreviewQueue() {
++    ImagePtr drained;
++    std::lock_guard<std::mutex> lock(g_renderMutex);
++    drained = std::move(g_pendingImage);
+ }
+ 
+ void BlankPreview(int64_t expectedFrameCount) {
+@@ -499,14 +495,15 @@ void BlankPreview(int64_t expectedFrameCount) {
+         return;
+     }
+     {
++        ImagePtr drained;
+         std::lock_guard<std::mutex> lock(g_renderMutex);
+-        // 采集线程先写帧缓冲（帧计数 +1）再往这里入队：计数变了就是来过真帧，
++        // 采集线程先公开帧号再往这里入队：计数变了就是来过真帧，
+         // 它要么已在队里要么正等这把锁，再清队列画黑屏会把它盖掉
+         if (GetFrameCount() != expectedFrameCount) {
+             return;
+         }
+         // 还排着的图画的是同一份残影，留着会在黑屏之后又画回来
+-        DrainPreviewQueueLocked();
++        drained = std::move(g_pendingImage);
+         g_pendingBlank = true;
+     }
+     g_renderCv.notify_one();
+diff --git a/app/src/main/native/bridge_preview.h b/app/src/main/native/bridge_preview.h
+index bc3edee..2eaf431 100644
+--- a/app/src/main/native/bridge_preview.h
++++ b/app/src/main/native/bridge_preview.h
+@@ -1,16 +1,14 @@
+ #ifndef BRIDGE_PREVIEW_H
+ #define BRIDGE_PREVIEW_H
+ 
++#include "bridge_capture.h"
+ #include "bridge_internal.h"
+ 
+-#include <media/NdkImage.h>
+-
+ void SetPreviewSurface(JNIEnv *env, jobject jSurface);
++void SetPreviewMinIntervalMs(int intervalMs);
+ void ShutdownPreview(JNIEnv *env);
+-bool IsPreviewEnabled();
+-bool DispatchPreview(AImage *image);
+-// 清掉排队的图并等渲染线程放下正在画的那张；超时返回 false，这时 reader 不能删
+-bool DrainPreviewQueue(int timeoutMs);
++void DispatchPreview(const ImagePtr &image);
++void DrainPreviewQueue();
+ 
+ // 预览直接画 AImage，不经过帧缓冲；帧缓冲换成黑帧时要另外把它画黑，否则还停在残影上
+ // expectedFrameCount 之后来过新帧就不画

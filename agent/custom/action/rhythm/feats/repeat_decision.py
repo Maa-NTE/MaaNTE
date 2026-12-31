@@ -1,6 +1,7 @@
 import json
 import logging
 import re
+import sys
 import time
 from typing import Any
 
@@ -68,14 +69,26 @@ def _detect_cost_vitality(context: Context, frame: Any, cfg: dict[str, Any]) -> 
         detail = context.run_recognition_direct(
             JRecognitionType.OCR, JOCR(roi=roi), frame
         )
-        if detail is None or not detail.hit or detail.best_result is None:
+        if detail is None or not detail.hit:
             continue
 
-        text = (
-            detail.best_result.text
-            if hasattr(detail.best_result, "text")
-            else str(detail.best_result)
-        )
+        # Android 结算页「消耗活力 -6」会把文字和数字识别成两个文本块，
+        # 只取 best_result 会丢掉数字；合并所有识别结果再匹配。
+        texts: list[str] = []
+        for item in getattr(detail, "filtered_results", None) or []:
+            item_text = getattr(item, "text", "") or ""
+            if item_text:
+                texts.append(item_text)
+        best_result = getattr(detail, "best_result", None)
+        if best_result is not None:
+            best_text = (
+                best_result.text
+                if hasattr(best_result, "text")
+                else str(best_result)
+            )
+            if best_text:
+                texts.append(best_text)
+        text = " ".join(dict.fromkeys(texts))
         if text:
             last_text = text
         m = cost_pattern.search(text)
@@ -197,6 +210,9 @@ class AutoRhythmRepeatDecision(CustomAction):
             _repeat_index = 0
             _vitality_cost = None
             context.override_next("RhythmRepeatCheck", ["RhythmExit"])
+        elif sys.platform == "android":
+            # Android 结算界面点右上角 X 会直接回到大世界：重新点击鼓台交互入口进入选曲
+            context.override_next("RhythmRepeatCheck", ["RhythmReenter"])
         else:
             context.override_next("RhythmRepeatCheck", ["RhythmSelectSong"])
 

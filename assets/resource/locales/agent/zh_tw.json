@@ -113,5 +113,18 @@
     "navi.network_positioning_active": "已啟用網路定位，正在向線上地圖同步角色座標。",
     "navi.port_unavailable": "線上地圖定位啟動失敗：連接埠 %s 無法使用，可能已被其他程式占用。請將任務設定和地圖設定中的連接埠都改為同一個可用連接埠（例如 14515），然後重新啟動任務。",
     "navi.invalid_settings": "線上地圖定位設定有誤，請檢查連接埠、到達容差和取樣間隔。",
-    "navi.failed": "線上地圖定位執行失敗，請附上日誌回報問題。"
+    "navi.failed": "線上地圖定位執行失敗，請附上日誌回報問題。",
+    "rhythm.android_adjust_time": "[超強音] 目前時間接近打烊或不在營業時間（03:00-15:00），自動調整時間到 %d:00",
+    "rhythm.android_time_already": "[超強音] 目前時間 %02d:%02d 已可遊玩",
+    "rhythm.android_time_done": "[超強音] 時間調整完成",
+    "rhythm.android_enter_prompt": "[超強音] 偵測到鼓台互動入口，進入選曲",
+    "rhythm.android_enter_done": "[超強音] 已進入選曲介面",
+    "rhythm.android_search_prompt": "[超強音] 轉動鏡頭尋找鼓台互動入口",
+    "rhythm.android_enter_failed": "[超強音] 找不到鼓台互動入口",
+    "rhythm.android_time_failed": "[超強音] 自動調整時間失敗，繼續嘗試尋找鼓台入口",
+    "rhythm.android_reenter": "[超強音] 重新進入超強音選曲",
+    "rhythm.android_teleport": "[超強音] 附近找不到鼓台入口，傳送前往 LiveHouse 並尋路",
+    "rhythm.android_nav_start": "[超強音] 傳送到噴泉傳送點，開始尋路到 LiveHouse 鼓台",
+    "rhythm.android_nav_done": "[超強音] 已到達 LiveHouse 鼓台附近",
+    "rhythm.android_nav_failed": "[超強音] 尋路未到達目標位置，嘗試直接尋找鼓台入口"
 }
