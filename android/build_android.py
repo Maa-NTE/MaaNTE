@@ -51,6 +51,10 @@ MAAFWAPP_ARCHIVE_URL = (
     f"{MAAFWAPP_COMMIT}.tar.gz"
 )
 HOST_PATCH = ANDROID / "host-patches" / "maafwapp-1736e50dee.patch"
+HOST_PATCHES = [
+    HOST_PATCH,
+    ANDROID / "host-patches" / "maafwapp-1736e50dee-native-capture.patch",
+]
 DEFAULT_VERSION_CODE = "1"
 DEFAULT_VERSION_NAME = "0.1.0-android"
 DEFAULT_PROXY = os.environ.get("GH_PROXY", "https://ghfast.top/")
@@ -178,27 +182,29 @@ def fetch_host() -> None:
     if not extracted.is_dir():
         raise SystemExit(f"MaaFwApp archive did not unpack to {extracted}")
     shutil.move(str(extracted), HOST)
-    if not HOST_PATCH.is_file():
-        raise SystemExit(f"host patch not found: {HOST_PATCH}")
-    log("applying MaaFwApp host patch")
-    # git apply resolves paths relative to the repository root; --directory
-    # targets the host subdirectory even when the build runs inside a checkout
-    # of the MaaNTE repository.
-    run(
-        [
-            "git",
-            "-c",
-            "core.autocrlf=false",
-            "-c",
-            "core.safecrlf=false",
-            "apply",
-            "--whitespace=nowarn",
-            "--directory=android/host",
-            "-p1",
-            str(HOST_PATCH),
-        ],
-        cwd=ROOT,
-    )
+    for patch in HOST_PATCHES:
+        if not patch.is_file():
+            raise SystemExit(f"host patch not found: {patch}")
+    for patch in HOST_PATCHES:
+        log(f"applying MaaFwApp host patch {patch.name}")
+        # git apply resolves paths relative to the repository root; --directory
+        # targets the host subdirectory even when the build runs inside a checkout
+        # of the MaaNTE repository.
+        run(
+            [
+                "git",
+                "-c",
+                "core.autocrlf=false",
+                "-c",
+                "core.safecrlf=false",
+                "apply",
+                "--whitespace=nowarn",
+                "--directory=android/host",
+                "-p1",
+                str(patch),
+            ],
+            cwd=ROOT,
+        )
     marker.write_text(MAAFWAPP_COMMIT + "\n", encoding="utf-8")
 
 

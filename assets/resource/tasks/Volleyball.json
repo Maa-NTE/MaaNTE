@@ -6,7 +6,6 @@
             "entry": "VolleyballEntrance",
             "description": "$task_auto_volleyball_desc",
             "controller": [
-                "Android",
                 "Win32-Front"
             ],
             "group": [

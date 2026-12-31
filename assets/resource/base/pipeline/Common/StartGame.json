@@ -7,7 +7,7 @@
             }
         },
         "next": [
-            "SceneAnyEnterWorld"
+            "SceneStartupEnterWorld"
         ]
     }
 }

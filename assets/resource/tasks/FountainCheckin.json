@@ -6,7 +6,6 @@
             "entry": "FountainCheckinEntrance",
             "description": "$task_fountain_desc",
             "controller": [
-                "Android",
                 "Win32-Front"
             ]
         }

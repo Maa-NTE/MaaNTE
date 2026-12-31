@@ -6,7 +6,6 @@
             "entry": "BagelSpamEntrance",
             "description": "$task_bagel_spam_desc",
             "controller": [
-                "Android",
                 "Win32-Front"
             ],
             "group": [

@@ -11,7 +11,6 @@
                 "PinkPawHeist_AutoResizeGameWindow"
             ],
             "controller": [
-                "Android",
                 "Win32-Front"
             ],
             "group": [

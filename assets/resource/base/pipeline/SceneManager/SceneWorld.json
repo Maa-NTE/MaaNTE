@@ -6,7 +6,7 @@
             "__ScenePrivateMiniWorldEnterWorld",
             "__ScenePrivateAnyEnterWorldSuccess",
             "[JumpBack]__ScenePrivateLogin",
-            "[JumpBack]__ScenePrivateAnyExit"
+"[JumpBack]__ScenePrivateAnyExit"
         ]
     },
     "__ScenePrivateMiniWorldEnterWorld": {

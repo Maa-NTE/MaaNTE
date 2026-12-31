@@ -5,6 +5,7 @@
             "label": "$task_auto_piano_label",
             "description": "$task_auto_piano_desc",
             "entry": "AutoPlay",
+            "controller": ["Win32", "Win32-Front"],
             "default_check": false,
             "option": [
                 "AutoPlayInstrument",

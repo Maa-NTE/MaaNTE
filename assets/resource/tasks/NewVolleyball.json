@@ -6,7 +6,6 @@
             "entry": "VolleyballCoreSkipIntro",
             "description": "$task_new_volleyball_desc",
             "controller": [
-                "Android",
                 "Win32-Front"
             ],
             "group": [
