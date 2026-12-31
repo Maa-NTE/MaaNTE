@@ -456,7 +456,7 @@ def _check_admin_privilege():
     logger.warning("未以管理员权限运行，部分输入功能可能无法正常使用。" "请右键 MaaNTE.exe → 以管理员身份运行。")
 
 
-def _check_game_resolution():
+def _check_game_resolution(auto_resize=False):
     """连接控制器后检测游戏窗口分辨率"""
     from utils.win32_process import find_window_by_process, get_client_size
 
@@ -476,6 +476,8 @@ def _check_game_resolution():
 
     if (w, h) == (screen.BASELINE_WIDTH, screen.BASELINE_HEIGHT):
         logger.info(f"当前窗口分辨率: {w}x{h} [正常], scale=({scale_x:.3f}, {scale_y:.3f})")
+    elif auto_resize:
+        logger.info("[AFK] 当前窗口 %dx%d，首个挂机任务开始时将临时调整", w, h)
     else:
         logger.warning(
             f"当前窗口分辨率: {w}x{h}，scale=({scale_x:.3f}, {scale_y:.3f})。"
@@ -517,6 +519,7 @@ def agent(is_dev_mode=False):
         from maa.agent.agent_server import AgentServer
         from maa.library import Library
         from maa.tasker import Tasker
+        from utils.afk_resolution import register_afk_resolution
 
         import custom
 
@@ -534,6 +537,7 @@ def agent(is_dev_mode=False):
         logger.debug(f"socket_id: {socket_id}")
 
         log_pi_environment()
+        resolution = register_afk_resolution(AgentServer, Path(project_root_dir))
         logger.debug(
             "Agent MaaFramework: %s, DLL: %s",
             Library.version(),
@@ -543,9 +547,11 @@ def agent(is_dev_mode=False):
             raise RuntimeError("AgentServer.start_up() failed")
         try:
             logger.info("AgentServer启动")
-            _check_game_resolution()
+            _check_game_resolution(auto_resize=resolution is not None)
             AgentServer.join()
         finally:
+            if resolution is not None:
+                resolution.close()
             AgentServer.shut_down()
         logger.info("AgentServer关闭")
     except ImportError as e:
