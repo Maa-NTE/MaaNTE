@@ -1,4 +1,7 @@
 {
+    "task_start_game_label": "ゲーム起動",
+    "task_start_game_desc": "『Neverness to Everness』を起動して読み込みを待つ",
+    "controller_android_label": "Android",
     "description": "異環アシスタント、MaaFrameworkにより駆動！",
     "scene_check_osd_failed_focus": "<span style=\"color: red; font-weight: bold;\">画面が遮られています。フレームレート表示をオフにしてください</span>",
     "contact": "GitHub リポジトリ: [1bananachicken/MaaNTE](https://github.com/1bananachicken/MaaNTE/)<br>公式サイト: https://maante.org/<br>QQグループ: [公式サイトから取得](https://maante.org/zh_cn/qq-group/) または 1103323319<br>Discord: https://discord.com/invite/e6mPMRYQpR",
@@ -237,16 +240,6 @@
     "task_online_map_navigation_input_port": "待ち受けポート",
     "task_online_map_navigation_input_frame_interval": "サンプリング間隔 (秒)",
     "task_online_map_navigation_input_frame_interval_desc": "スクリーンショット測位の最小間隔です。処理側で最低 0.05 秒に制限されます。",
-    "task_bid_king_label": "自動オークションの王",
-    "task_bid_king_desc": "自動オークション。各ラウンドで固定価格またはシステムの最低評価額に基づいて入札するかを選択できます。オークション画面にマッチング開始ボタンが表示されたら起動してください。",
-    "task_bid_king_option_strategy": "入札戦略",
-    "task_bid_king_option_strategy_desc": "各ラウンドの入札額の決め方：固定価格（デフォルト、従来の毎ラウンド1入札と同等）／最低入札額（そのラウンドの情報開示に基づいてシステムが算出した最低評価額を読み取る）。",
-    "task_bid_king_strategy_fixed": "固定価格",
-    "task_bid_king_strategy_valuation": "最低入札額（システム評価額）",
-    "task_bid_king_option_fixed_price": "固定入札額",
-    "task_bid_king_option_fixed_price_desc": "毎ラウンドこの金額で入札します。デフォルトは1。「固定価格」戦略でのみ有効です。",
-    "task_bid_king_option_loop_count": "ループ回数",
-    "task_bid_king_option_loop_count_desc": "開始から退出までの一連のオークションプロセスを1回としてカウントします。",
     "task_fish_new_option_auto_navi": "釣り場まで自動で移動",
     "task_fish_new_option_auto_navi_desc": "有効にすると、釣り場まで自動で移動してから釣りを開始します。<span style='color:red'>デスクトップ端末（フォアグラウンド）</span>コントローラーが必要です。",
     "task_fish_new_option_today_recommend": "本日のおすすめ釣り場へ移動",
@@ -336,5 +329,11 @@
     "task_new_volleyball_after_match": "試合後の行動",
     "task_new_volleyball_after_match_desc": "各試合終了後に再開するか離脱するか選択",
     "task_new_volleyball_after_match_restart": "再開",
-    "task_new_volleyball_after_match_leave": "離脱"
+    "task_new_volleyball_after_match_leave": "離脱",
+    "task_bidking_giveup_label": "即席落札（手抜き版）",
+    "task_bidking_giveup_desc": "0 入場料の海貝場に切り替え、マッチング開始後に毎ラウンド放棄します。入札せず、ゲームを終了しません。",
+    "task_bidking_giveup_loop_label": "ループ回数",
+    "task_bidking_giveup_loop_desc": "正の整数。既定 9999（ほぼ無限）。MaaFW では max_hit=0 は 0 回なので 0 は不可。",
+    "task_bidking_swipe_label": "スワイプ補正",
+    "task_bidking_swipe_desc": "都市閑趣の左余白を上スワイプし、車両レースを誤タップしないようにします。"
 }

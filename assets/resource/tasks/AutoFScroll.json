@@ -4,6 +4,7 @@
             "name": "AutoFScroll",
             "label": "$task_autofscroll_label",
             "entry": "AutoFScroll",
+            "controller": ["Win32", "Win32-Front"],
             "description": "$task_autofscroll_desc",
             "group": [
                 "RealTimeAssist"

@@ -1,4 +1,7 @@
 {
+    "task_start_game_label": "启动游戏",
+    "task_start_game_desc": "启动《异环》并等待进入游戏",
+    "controller_android_label": "安卓",
     "description": "异环小助手，由MAAFramework强力驱动！",
     "scene_check_osd_failed_focus": "<span style=\"color: red; font-weight: bold;\">屏幕存在遮挡，请尝试关闭帧率显示</span>",
     "contact": "GitHub 仓库: [1bananachicken/MaaNTE](https://github.com/1bananachicken/MaaNTE/)<br>官方网站: https://maante.org/<br>QQ群: [点击前往官网获取](https://maante.org/zh_cn/qq-group/)或1103323319",
@@ -243,16 +246,6 @@
     "task_online_map_navigation_input_port": "监听端口",
     "task_online_map_navigation_input_frame_interval": "采样间隔 (秒)",
     "task_online_map_navigation_input_frame_interval_desc": "每次截图定位之间的最小间隔，最低会限制为 0.05 秒。",
-    "task_bid_king_label": "自动拍卖之王",
-    "task_bid_king_desc": "自动拍卖，可选择每轮按固定价格或按系统保底估价出价。请在拍卖界面出现开始匹配按钮后启动。",
-    "task_bid_king_option_strategy": "出价策略",
-    "task_bid_king_option_strategy_desc": "每轮出价额怎么来：固定价格（默认，等价于原来的每轮出 1）／保底出价（读取系统按当轮情报披露算出的最低估价）。",
-    "task_bid_king_strategy_fixed": "固定价格",
-    "task_bid_king_strategy_valuation": "保底出价（系统估价）",
-    "task_bid_king_option_fixed_price": "固定出价额",
-    "task_bid_king_option_fixed_price_desc": "每轮都出这个金额，默认 1。仅在“固定价格”策略下生效。",
-    "task_bid_king_option_loop_count": "循环次数",
-    "task_bid_king_option_loop_count_desc": "完成一次从开始到退出的完整拍卖流程记为一轮。",
     "task_fish_new_option_navi_locations_case_lixiangguan": "理想馆钓点",
     "task_fish_new_option_navi_locations_case_shuilinghu": "水菱湖钓点",
     "task_fish_new_option_navi_locations_case_yingwuluodong": "鹦鹉螺隧道东钓点",
@@ -336,5 +329,11 @@
     "task_new_volleyball_after_match": "赛后行为",
     "task_new_volleyball_after_match_desc": "每场比赛结束后选择重新开始刷货币或直接离开",
     "task_new_volleyball_after_match_restart": "重新开始",
-    "task_new_volleyball_after_match_leave": "离开"
+    "task_new_volleyball_after_match_leave": "离开",
+    "task_bidking_giveup_label": "即刻落槌（摆烂版）",
+    "task_bidking_giveup_desc": "先切到 0 入场费的海贝场，开始匹配后每回合直接放弃；不出价、不退出游戏。",
+    "task_bidking_giveup_loop_label": "循环次数",
+    "task_bidking_giveup_loop_desc": "正整数；默认 9999（约等于一直循环）。MaaFW 的 max_hit=0 表示 0 次，不能用 0 表示无限。",
+    "task_bidking_swipe_label": "滑动修正",
+    "task_bidking_swipe_desc": "在都市闲趣左侧空白栏上滑，避免误点车辆赛事。"
 }

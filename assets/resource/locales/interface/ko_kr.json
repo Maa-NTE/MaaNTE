@@ -1,4 +1,7 @@
 {
+    "task_start_game_label": "게임 시작",
+    "task_start_game_desc": "Neverness to Everness를 실행하고 로딩을 기다립니다",
+    "controller_android_label": "Android",
     "description": "NTE 어시스턴트, MaaFramework 기반 구동!",
     "scene_check_osd_failed_focus": "<span style=\"color: red; font-weight: bold;\">화면이 가려져 있습니다. 프레임 레이트 표시를 비활성화하세요</span>",
     "contact": "GitHub 저장소: [1bananachicken/MaaNTE](https://github.com/1bananachicken/MaaNTE/)<br>공식 웹사이트: https://maante.org/<br>QQ 그룹: [공식 사이트에서 확인](https://maante.org/zh_cn/qq-group/) 또는 1103323319<br>Discord: https://discord.com/invite/e6mPMRYQpR",
@@ -237,16 +240,6 @@
     "task_online_map_navigation_input_port": "수신 포트",
     "task_online_map_navigation_input_frame_interval": "샘플링 간격 (초)",
     "task_online_map_navigation_input_frame_interval_desc": "스크린샷 위치 확인 사이의 최소 간격입니다. 작업에서 최소 0.05초로 제한됩니다.",
-    "task_bid_king_label": "자동 경매의 왕",
-    "task_bid_king_desc": "자동 경매. 각 라운드에서 고정 가격 또는 시스템 최저 평가가로 입찰할지를 선택할 수 있습니다. 경매 화면에 매칭 시작 버튼이 나타난 후 실행해 주세요.",
-    "task_bid_king_option_strategy": "입찰 전략",
-    "task_bid_king_option_strategy_desc": "각 라운드 입찰가를 정하는 방식: 고정 가격(기본값, 기존의 매 라운드 1 입찰과 동일)／최저 입찰가(해당 라운드 정보 공개에 따라 시스템이 산출한 최저 평가가를 읽음).",
-    "task_bid_king_strategy_fixed": "고정 가격",
-    "task_bid_king_strategy_valuation": "최저 입찰가(시스템 평가가)",
-    "task_bid_king_option_fixed_price": "고정 입찰가",
-    "task_bid_king_option_fixed_price_desc": "매 라운드 이 금액으로 입찰합니다. 기본값은 1. '고정 가격' 전략에서만 적용됩니다.",
-    "task_bid_king_option_loop_count": "반복 횟수",
-    "task_bid_king_option_loop_count_desc": "시작부터 종료까지의 전체 경매 과정을 1회로 계산합니다.",
     "task_fish_new_option_auto_navi": "낚시터로 자동 이동",
     "task_fish_new_option_auto_navi_desc": "활성화하면 낚시터로 자동 이동한 후 낚시를 시작합니다. <span style='color:red'>데스크톱 - 포그라운드</span> 컨트롤러가 필요합니다.",
     "task_fish_new_option_today_recommend": "오늘의 추천 낚시터로 이동",
@@ -336,5 +329,11 @@
     "task_new_volleyball_after_match": "경기 후 행동",
     "task_new_volleyball_after_match_desc": "매 경기 종료 후 재시작 또는 종료 선택",
     "task_new_volleyball_after_match_restart": "재시작",
-    "task_new_volleyball_after_match_leave": "종료"
+    "task_new_volleyball_after_match_leave": "종료",
+    "task_bidking_giveup_label": "즉석 낙찰(대충판)",
+    "task_bidking_giveup_desc": "입장료 0인 하이베이 경기장으로 바꾸고, 매칭 후 매 라운드 포기합니다. 입찰하지 않으며 게임을 종료하지 않습니다.",
+    "task_bidking_giveup_loop_label": "반복 횟수",
+    "task_bidking_giveup_loop_desc": "양의 정수. 기본 9999(거의 무한). MaaFW에서 max_hit=0은 0회이므로 0은 사용할 수 없습니다.",
+    "task_bidking_swipe_label": "스와이프 보정",
+    "task_bidking_swipe_desc": "도시 한취 왼쪽 여백을 위로 스와이프하여 차량 경주를 잘못 누르지 않게 합니다."
 }
