@@ -111,5 +111,11 @@
     "navi.network_positioning_active": "已启用网络定位，正在向在线地图同步角色坐标。",
     "navi.port_unavailable": "在线地图定位启动失败：端口 %s 无法使用，可能已被其他程序占用。请将任务设置和地图设置中的端口都改为同一个空闲端口（例如 14515），然后重新启动任务。",
     "navi.invalid_settings": "在线地图定位设置有误，请检查端口、到达容差和采样间隔。",
-    "navi.failed": "在线地图定位运行失败，请附上日志反馈问题。"
+    "navi.failed": "在线地图定位运行失败，请附上日志反馈问题。",
+    "bidking.income_check": "[即刻落槌] 检查展览柜收益",
+    "bidking.income_none": "[即刻落槌] 暂无可领取收益，跳过",
+    "bidking.income_open": "[即刻落槌] 点击前往领取",
+    "bidking.income_claim": "[即刻落槌] 点击领取",
+    "bidking.income_popup": "[即刻落槌] 关闭获得物品弹窗",
+    "bidking.income_done": "[即刻落槌] 收益领取完成"
 }

@@ -274,10 +274,7 @@
         },
         "pre_delay": 500,
         "action": {
-            "type": "ClickKey",
-            "param": {
-                "key": 70
-            }
+            "type": "Click"
         },
         "next": [
             "PinkPawHeist_SkipStory_Join"
@@ -301,37 +298,13 @@
         },
         "pre_delay": 2000,
         "next": [
-            "[JumpBack]PinkPawHeist_SkipStory_Join_Again",
-            "PinkPawHeist_AfterStory",
+"PinkPawHeist_AfterStory",
             "[JumpBack]RealTimeSkipStoryDialog",
             "[JumpBack]RealTimeSkipStory"
         ],
         "on_error": [
             "PinkPawHeist_AfterStory_Recover"
         ]
-    },
-    "PinkPawHeist_SkipStory_Join_Again": {
-        "desc": "跳过详情页前的废话",
-        "recognition": {
-            "type": "TemplateMatch",
-            "param": {
-                "template": "PinkPawHeist/PinkPawHeist_SkipStory.png",
-                "roi": [
-                    625,
-                    665,
-                    30,
-                    25
-                ],
-                "threshold": 0.7,
-                "green_mask": true
-            }
-        },
-        "action": {
-            "type": "ClickKey",
-            "param": {
-                "key": 32
-            }
-        }
     },
     "PinkPawHeist_AfterStory": {
         "desc": "详情页，点进入按钮",

@@ -1,0 +1,61 @@
+{
+    "BidKingIncomeButton": {
+        "desc": "即刻落槌大厅-展览柜收益「前往领取」按钮（OCR；2026-12-30 补齐，原 collect_income.py 引用但未定义导致永远判定无收益）",
+        "recognition": "OCR",
+        "roi": [90, 270, 260, 100],
+        "expected": ["前往领取", "前往領取"],
+        "threshold": 0.6,
+        "pre_delay": 0,
+        "post_delay": 0
+    },
+    "BidKingIncomeClaimButton": {
+        "desc": "展览柜收益对话框「领取」按钮（OCR；ROI 只覆盖底部按钮区，避开上方「可领取收益」文字）",
+        "recognition": "OCR",
+        "roi": [640, 470, 280, 90],
+        "expected": ["领取", "領取"],
+        "threshold": 0.6,
+        "pre_delay": 0,
+        "post_delay": 0
+    },
+    "BidKingIncomePopup": {
+        "desc": "领取后「获得物品/点击空白区域关闭」弹窗（OCR）",
+        "recognition": "OCR",
+        "roi": [200, 200, 880, 460],
+        "expected": ["获得物品", "獲得物品", "点击空白区域关闭", "點擊空白區域關閉"],
+        "threshold": 0.4,
+        "pre_delay": 0,
+        "post_delay": 0
+    },
+    "BidKingIncomeEntrance": {
+        "desc": "领取即刻落槌展览柜收益（请在即刻落槌大厅运行）",
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "next": [
+            "[JumpBack]BidKingNavEnsureCityTycoon",
+            "BidKingIncomeCollect"
+        ],
+        "focus": {
+            "Node.Action.Succeeded": "领取即刻落槌收益：进入大厅"
+        }
+    },
+    "BidKingIncomeCollect": {
+        "desc": "OCR 前往领取 → 领取 → 点空白关闭；没有收益则跳过，不退出游戏",
+        "recognition": "DirectHit",
+        "action": "Custom",
+        "custom_action": "bidking_collect_income",
+        "next": [
+            "BidKingIncomeDone"
+        ],
+        "focus": {
+            "Node.Action.Succeeded": "检查并领取展览柜收益"
+        }
+    },
+    "BidKingIncomeDone": {
+        "desc": "即刻落槌收益领取完成",
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "focus": {
+            "Node.Action.Succeeded": "即刻落槌收益领取完成"
+        }
+    }
+}

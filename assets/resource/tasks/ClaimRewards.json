@@ -6,6 +6,7 @@
             "entry": "ClaimRewardsEntrance",
             "description": "$task_claim_rewards_desc",
             "controller": [
+                "Android",
                 "Win32",
                 "Win32-Front"
             ],

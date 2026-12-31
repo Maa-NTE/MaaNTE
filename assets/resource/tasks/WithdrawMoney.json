@@ -10,6 +10,7 @@
                 "ChooseProduct"
             ],
             "controller": [
+                "Android",
                 "Win32",
                 "Win32-Front"
             ],

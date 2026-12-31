@@ -40,6 +40,10 @@ from .auto_volleyball_weekly import *
 from .auto_volleyball_play import *
 from .lucky_star_round import *
 from .PickWalletRunAll import *
+from .BidKing.scroll_hobbies import *
+from .BidKing.loop_count import *
+from .BidKing.collect_income import *
+from .Common.platform_overrides import *
 
 __all__ = [
     "AutoMakeCoffee",
@@ -49,6 +53,12 @@ __all__ = [
     "AutoBuyFishBait",
     "AutoSellFish",
     "ClickOverride",
+    "CloseButtonClick",
+    "AndroidScroll",
+    "SceneClickBlankToExit",
+    "FallbackClick",
+    "PhoneMenuExit",
+    "ApplyPlatformPipelineOverrides",
     "EnableNode",
     "ResizeGameWindow",
     "AutoTetris",
@@ -93,6 +103,11 @@ __all__ = [
     "VolleyballPlay",
     "VolleyballAdvanceDifficulty",
     "PlaceBid",
+    "BidKingScrollHobbies",
+    "BidKingLoopReset",
+    "BidKingExitMark",
+    "BidKingExitGate",
+    "BidKingCollectIncome",
     "VolleyballWeeklyReset",
     "VolleyballWeeklySelectTeammates",
     "VolleyballWeeklyClickButton",

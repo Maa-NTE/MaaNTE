@@ -1,0 +1,13 @@
+# Android-side Python dependencies.  maafw, numpy and StrEnum come from the
+# prebuilt MaaAgentCoreAndroid runtime; everything else is installed on top.
+# Keep the list free of Windows-only packages (soundcard, pktmon-interface,
+# onnxruntime-directml) and of modules the port does not use on Android
+# (librosa / scipy for the WASAPI sound trigger).
+loguru==0.8.0
+pytz==2026.6
+requests==2.34.2
+mido==1.3.3
+websockets==17.4
+Pillow==11.0.0
+opencv-python-headless==4.11.0
+onnxruntime==1.31.0

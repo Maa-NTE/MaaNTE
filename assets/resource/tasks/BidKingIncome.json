@@ -1,0 +1,262 @@
+{
+    "task": [
+        {
+            "name": "BidKingIncome",
+            "label": "$task_bidking_income_label",
+            "entry": "BidKingIncomeEntrance",
+            "description": "$task_bidking_income_desc",
+            "controller": [
+                "Android"
+            ],
+            "group": [
+                "CityTycoon"
+            ],
+            "pipeline_override": {
+                "BidKingIncomeButton": {
+                    "desc": "即刻落槌大厅-展览柜收益「前往领取」按钮（OCR；补齐 custom action 引用但缺失的识别节点）",
+                    "recognition": "OCR",
+                    "roi": [90, 270, 260, 100],
+                    "expected": ["前往领取", "前往領取"],
+                    "threshold": 0.6,
+                    "pre_delay": 0,
+                    "post_delay": 0
+                },
+                "BidKingIncomeClaimButton": {
+                    "desc": "展览柜收益对话框「领取」按钮（OCR；ROI 只覆盖底部按钮区，避开上方「可领取收益」文字）",
+                    "recognition": "OCR",
+                    "roi": [640, 470, 280, 90],
+                    "expected": ["领取", "領取"],
+                    "threshold": 0.6,
+                    "pre_delay": 0,
+                    "post_delay": 0
+                },
+                "BidKingIncomePopup": {
+                    "desc": "领取后「获得物品/点击空白区域关闭」弹窗（OCR）",
+                    "recognition": "OCR",
+                    "roi": [200, 200, 880, 460],
+                    "expected": ["获得物品", "獲得物品", "点击空白区域关闭", "點擊空白區域關閉"],
+                    "threshold": 0.4,
+                    "pre_delay": 0,
+                    "post_delay": 0
+                },
+                "BidKingNavEnsureCityTycoon": {
+                    "desc": "进入都市大亨后等待地图稳定",
+                    "recognition": "DirectHit",
+                    "action": "DoNothing",
+                    "max_hit": 1,
+                    "next": [
+                        "BidKingNavHobbiesWait"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "进入都市大亨"
+                    }
+                },
+                "BidKingNavHobbiesWait": {
+                    "desc": "都市大亨地图动画结束后再识别都市闲趣",
+                    "recognition": "DirectHit",
+                    "action": "DoNothing",
+                    "pre_delay": 0,
+                    "post_delay": 2000,
+                    "next": [
+                        "BidKingNavClickHobbies",
+                        "BidKingNavClickHobbiesFixed",
+                        "BidKingNavGameWait",
+                        "[JumpBack]SceneAnyEnterCityTycoonsMenu"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "等待都市大亨地图稳定"
+                    }
+                },
+                "BidKingNavClickHobbies": {
+                    "desc": "OCR 都市闲趣确认，点击识别框（target: true；覆盖 base 旧矩形 [620,250,120,80]）",
+                    "recognition": "OCR",
+                    "roi": [
+                        600,
+                        240,
+                        220,
+                        110
+                    ],
+                    "expected": [
+                        "都市闲趣",
+                        "都市閒趣"
+                    ],
+                    "threshold": 0.7,
+                    "action": "Click",
+                    "target": true,
+                    "post_delay": 2000,
+                    "next": [
+                        "BidKingNavClickAuction",
+                        "BidKingNavScrollMenu",
+                        "BidKingNavClickHobbiesRetry"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "进入都市闲趣"
+                    }
+                },
+                "BidKingNavClickHobbiesFixed": {
+                    "desc": "固定点进入都市闲趣（OCR 失败兜底，不随机；fallback_click 记录 FALLBACK_CLICK）",
+                    "recognition": "And",
+                    "all_of": [
+                        "InCityTycoonMenu"
+                    ],
+                    "action": {
+                        "type": "Custom",
+                        "param": {
+                            "custom_action": "fallback_click",
+                            "custom_action_param": {
+                                "action": {
+                                    "type": "Click",
+                                    "param": {
+                                        "target": [
+                                            680,
+                                            290
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "post_delay": 1000,
+                    "next": [
+                        "BidKingNavClickAuction",
+                        "BidKingNavScrollMenu",
+                        "BidKingNavClickHobbiesRetry"
+                    ],
+                    "max_hit": 8
+                },
+                "BidKingNavClickHobbiesRetry": {
+                    "desc": "点击都市闲趣未进入菜单（仍在都市大亨地图）时重试",
+                    "recognition": "And",
+                    "all_of": [
+                        "InCityTycoonMenu"
+                    ],
+                    "action": "DoNothing",
+                    "pre_delay": 0,
+                    "post_delay": 800,
+                    "max_hit": 8,
+                    "next": [
+                        "BidKingNavClickHobbiesFixed"
+                    ]
+                },
+                "BidKingNavScrollMenu": {
+                    "desc": "都市闲趣菜单随机滑动翻页（bidking_scroll_hobbies），看到即刻落槌就停",
+                    "recognition": "OCR",
+                    "roi": [
+                        150,
+                        40,
+                        400,
+                        100
+                    ],
+                    "expected": [
+                        "都市闲趣",
+                        "都市閒趣"
+                    ],
+                    "threshold": 0.6,
+                    "action": "Custom",
+                    "custom_action": "bidking_scroll_hobbies",
+                    "max_hit": 10,
+                    "post_delay": 500,
+                    "next": [
+                        "BidKingNavClickAuction",
+                        "BidKingNavScrollMenu"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "滑动寻找即刻落槌"
+                    }
+                },
+                "BidKingNavClickAuction": {
+                    "desc": "OCR 即刻落槌，点击识别框（target: true，base 无旧 target）",
+                    "recognition": "OCR",
+                    "roi": [
+                        100,
+                        300,
+                        600,
+                        350
+                    ],
+                    "expected": [
+                        "即刻落槌",
+                        "即刻落錘"
+                    ],
+                    "threshold": 0.7,
+                    "action": "Click",
+                    "target": true,
+                    "post_delay": 1500,
+                    "next": [
+                        "BidKingNavWaitLobby"
+                    ],
+                    "pre_wait_freezes": {
+                        "time": 300,
+                        "timeout": 3000
+                    },
+                    "focus": {
+                        "Node.Action.Succeeded": "点击即刻落槌"
+                    }
+                },
+                "BidKingNavWaitLobby": {
+                    "desc": "等待即刻落槌大厅出现开始匹配",
+                    "recognition": "OCR",
+                    "roi": [
+                        900,
+                        620,
+                        300,
+                        80
+                    ],
+                    "expected": [
+                        "开始匹配",
+                        "開始匹配"
+                    ],
+                    "threshold": 0.6,
+                    "timeout": 30000,
+                    "rate_limit": 1000,
+                    "next": [
+                        "BidKingNavLobbyReached"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "等待即刻落槌大厅"
+                    }
+                },
+                "BidKingNavLobbyReached": {
+                    "desc": "已到达即刻落槌大厅",
+                    "recognition": "DirectHit",
+                    "action": "DoNothing",
+                    "focus": {
+                        "Node.Action.Succeeded": "已到达即刻落槌大厅"
+                    }
+                },
+                "BidKingIncomeEntrance": {
+                    "desc": "领取即刻落槌展览柜收益（请在即刻落槌大厅运行）",
+                    "recognition": "DirectHit",
+                    "action": "DoNothing",
+                    "next": [
+                        "[JumpBack]BidKingNavEnsureCityTycoon",
+                        "BidKingIncomeCollect"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "领取即刻落槌收益：进入大厅"
+                    }
+                },
+                "BidKingIncomeCollect": {
+                    "desc": "OCR 前往领取 → 领取 → 点空白关闭；没有收益则跳过，不退出游戏",
+                    "recognition": "DirectHit",
+                    "action": "Custom",
+                    "custom_action": "bidking_collect_income",
+                    "next": [
+                        "BidKingIncomeDone"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "检查并领取展览柜收益"
+                    }
+                },
+                "BidKingIncomeDone": {
+                    "desc": "即刻落槌收益领取完成",
+                    "recognition": "DirectHit",
+                    "action": "DoNothing",
+                    "focus": {
+                        "Node.Action.Succeeded": "即刻落槌收益领取完成"
+                    }
+                }
+            }
+        }
+    ],
+    "option": {}
+}

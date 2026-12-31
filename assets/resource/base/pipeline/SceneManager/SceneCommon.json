@@ -6,9 +6,9 @@
         "desc": "退出当前场景，返回上一个场景",
         "pre_delay": 0,
         "action": {
-            "type": "ClickKey",
+            "type": "Custom",
             "param": {
-                "key": 27 // ESC
+                "custom_action": "scene_exit_default"
             }
         },
         "post_wait_freezes": {

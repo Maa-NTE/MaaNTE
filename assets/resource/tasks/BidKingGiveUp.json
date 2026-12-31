@@ -1,0 +1,813 @@
+{
+    "task": [
+        {
+            "name": "BidKingGiveUp",
+            "label": "$task_bidking_giveup_label",
+            "entry": "BidKingGiveUpEntrance",
+            "description": "$task_bidking_giveup_desc",
+            "controller": [
+                "Android"
+            ],
+            "group": [
+                "CityTycoon"
+            ],
+            "pipeline_override": {
+                "BidKingNavEnsureCityTycoon": {
+                    "desc": "进入都市大亨后等待地图稳定",
+                    "recognition": "DirectHit",
+                    "action": "DoNothing",
+                    "max_hit": 1,
+                    "next": [
+                        "BidKingNavHobbiesWait"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "进入都市大亨"
+                    }
+                },
+                "BidKingNavHobbiesWait": {
+                    "desc": "都市大亨地图动画结束后再识别都市闲趣",
+                    "recognition": "DirectHit",
+                    "action": "DoNothing",
+                    "pre_delay": 0,
+                    "post_delay": 2000,
+                    "next": [
+                        "BidKingNavClickHobbies",
+                        "BidKingNavClickHobbiesFixed",
+                        "BidKingNavGameWait",
+                        "[JumpBack]SceneAnyEnterCityTycoonsMenu"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "等待都市大亨地图稳定"
+                    }
+                },
+                "BidKingNavClickHobbies": {
+                    "desc": "OCR 都市闲趣并点击识别框；点击后校验是否进入都市闲趣菜单（OCR 都市闲趣标题/即刻落槌）；未进入则重试 OCR 点击，仍失败才走固定点兜底（FALLBACK_CLICK）",
+                    "recognition": "OCR",
+                    "roi": [
+                        600,
+                        240,
+                        220,
+                        110
+                    ],
+                    "expected": [
+                        "都市闲趣",
+                        "都市閒趣"
+                    ],
+                    "threshold": 0.7,
+                    "action": "Click",
+                    "target": true,
+                    "post_delay": 2000,
+                    "next": [
+                        "BidKingNavClickAuction",
+                        "BidKingNavScrollMenu",
+                        "BidKingNavClickHobbiesRetry",
+                        "BidKingNavClickHobbiesFixed"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "进入都市闲趣"
+                    }
+                },
+                "BidKingNavClickHobbiesFixed": {
+                    "desc": "固定点进入都市闲趣（OCR 点击重试仍失败兜底；fallback_click 记录 FALLBACK_CLICK 日志）",
+                    "recognition": "And",
+                    "all_of": [
+                        "InCityTycoonMenu"
+                    ],
+                    "action": {
+                        "type": "Custom",
+                        "param": {
+                            "custom_action": "fallback_click",
+                            "custom_action_param": {
+                                "action": {
+                                    "type": "Click",
+                                    "param": {
+                                        "target": [
+                                            680,
+                                            290
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "post_delay": 1000,
+                    "next": [
+                        "BidKingNavClickAuction",
+                        "BidKingNavScrollMenu",
+                        "BidKingNavClickHobbiesRetry"
+                    ],
+                    "max_hit": 8
+                },
+                "BidKingNavClickHobbiesRetry": {
+                    "desc": "点击都市闲趣后仍在都市大亨地图（未进入都市闲趣菜单）时先重试 OCR 识别框点击，OCR 不再命中才走固定点兜底",
+                    "recognition": "And",
+                    "all_of": [
+                        "InCityTycoonMenu"
+                    ],
+                    "action": "DoNothing",
+                    "pre_delay": 0,
+                    "post_delay": 800,
+                    "max_hit": 2,
+                    "next": [
+                        "BidKingNavClickHobbies",
+                        "BidKingNavClickHobbiesFixed"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "重试进入都市闲趣"
+                    }
+                },
+                "BidKingNavScrollMenu": {
+                    "desc": "都市闲趣菜单区域随机滑动翻找即刻落槌，看到就停",
+                    "recognition": "OCR",
+                    "roi": [
+                        150,
+                        40,
+                        400,
+                        100
+                    ],
+                    "expected": [
+                        "都市闲趣",
+                        "都市閒趣"
+                    ],
+                    "threshold": 0.6,
+                    "action": "Custom",
+                    "custom_action": "bidking_scroll_hobbies",
+                    "max_hit": 10,
+                    "post_delay": 500,
+                    "next": [
+                        "BidKingNavClickAuction",
+                        "BidKingNavScrollMenu"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "滑动寻找即刻落槌"
+                    }
+                },
+                "BidKingNavClickAuction": {
+                    "desc": "OCR 即刻落槌",
+                    "recognition": "OCR",
+                    "roi": [
+                        100,
+                        300,
+                        600,
+                        350
+                    ],
+                    "expected": [
+                        "即刻落槌",
+                        "即刻落錘"
+                    ],
+                    "threshold": 0.7,
+                    "action": "Click",
+                    "post_delay": 1500,
+                    "next": [
+                        "BidKingNavWaitLobby"
+                    ],
+                    "pre_wait_freezes": {
+                        "time": 300,
+                        "timeout": 3000
+                    },
+                    "focus": {
+                        "Node.Action.Succeeded": "点击即刻落槌"
+                    }
+                },
+                "BidKingNavWaitLobby": {
+                    "desc": "等待即刻落槌大厅出现开始匹配",
+                    "recognition": "OCR",
+                    "roi": [
+                        900,
+                        620,
+                        300,
+                        80
+                    ],
+                    "expected": [
+                        "开始匹配",
+                        "開始匹配"
+                    ],
+                    "threshold": 0.6,
+                    "timeout": 30000,
+                    "rate_limit": 1000,
+                    "next": [
+                        "BidKingNavLobbyReached"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "等待即刻落槌大厅"
+                    }
+                },
+                "BidKingNavLobbyReached": {
+                    "desc": "已到达即刻落槌大厅",
+                    "recognition": "DirectHit",
+                    "action": "DoNothing",
+                    "focus": {
+                        "Node.Action.Succeeded": "已到达即刻落槌大厅"
+                    }
+                },
+                "BidKingGiveUpEntrance": {
+                    "desc": "即刻落槌（摆烂版）入口：先切 0 入场费会场",
+                    "recognition": "DirectHit",
+                    "action": "Custom",
+                    "custom_action": "bidking_loop_reset",
+                    "next": [
+                        "[JumpBack]BidKingNavEnsureCityTycoon",
+                        "BidKingGiveUpSelectRoom"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "即刻落槌（摆烂版）：开始"
+                    }
+                },
+                "BidKingGiveUpSelectRoom": {
+                    "desc": "大厅：OCR 选择会场并点击识别框；点击后校验是否进入会场页（OCR 海贝场），未切换则重试 OCR 点击，仍失败用固定点 [1149,403] 兜底（FALLBACK_CLICK）",
+                    "recognition": {
+                        "type": "OCR",
+                        "param": {
+                            "roi": [
+                                1080,
+                                420,
+                                180,
+                                70
+                            ],
+                            "expected": [
+                                "选择会场",
+                                "選擇會場"
+                            ],
+                            "threshold": 0.6
+                        }
+                    },
+                    "action": "Click",
+                    "target": true,
+                    "pre_delay": 500,
+                    "post_delay": 1000,
+                    "next": [
+                        "BidKingGiveUpClickZeroRoom",
+                        "BidKingGiveUpSelectRoomRetry",
+                        "BidKingGiveUpSelectRoomFallback"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "选择会场"
+                    }
+                },
+                "BidKingGiveUpSelectRoomRetry": {
+                    "desc": "点击选择会场后仍在 hall（OCR 选择会场仍在且未识别到会场页海贝场）时重试 OCR 识别框点击",
+                    "recognition": {
+                        "type": "OCR",
+                        "param": {
+                            "roi": [
+                                1080,
+                                420,
+                                180,
+                                70
+                            ],
+                            "expected": [
+                                "选择会场",
+                                "選擇會場"
+                            ],
+                            "threshold": 0.6
+                        }
+                    },
+                    "action": "Click",
+                    "target": true,
+                    "pre_delay": 300,
+                    "post_delay": 1000,
+                    "next": [
+                        "BidKingGiveUpClickZeroRoom",
+                        "BidKingGiveUpSelectRoomRetry",
+                        "BidKingGiveUpSelectRoomFallback"
+                    ],
+                    "max_hit": 2,
+                    "focus": {
+                        "Node.Action.Succeeded": "重试选择会场"
+                    }
+                },
+                "BidKingGiveUpSelectRoomFallback": {
+                    "desc": "选择会场兜底：OCR 选择会场仍在（未进入会场页）时点击原定位图标中心固定点 [1149,403]（不随机；fallback_click 记录 FALLBACK_CLICK）",
+                    "recognition": {
+                        "type": "OCR",
+                        "param": {
+                            "roi": [
+                                1080,
+                                420,
+                                180,
+                                70
+                            ],
+                            "expected": [
+                                "选择会场",
+                                "選擇會場"
+                            ],
+                            "threshold": 0.6
+                        }
+                    },
+                    "action": {
+                        "type": "Custom",
+                        "param": {
+                            "custom_action": "fallback_click",
+                            "custom_action_param": {
+                                "action": {
+                                    "type": "Click",
+                                    "param": {
+                                        "target": [
+                                            1149,
+                                            403
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "pre_delay": 300,
+                    "post_delay": 1000,
+                    "next": [
+                        "BidKingGiveUpClickZeroRoom",
+                        "BidKingGiveUpSelectRoomFallback"
+                    ],
+                    "max_hit": 2,
+                    "focus": {
+                        "Node.Action.Succeeded": "选择会场（兜底）"
+                    }
+                },
+                "BidKingGiveUpClickZeroRoom": {
+                    "desc": "会场页：OCR 海贝场并点击识别框（最左侧 0 入场费）；点击后若仍在会场页（OCR 海贝场仍在、未回大厅开始匹配）则重试 OCR 点击，仍失败用固定点 [310,532] 兜底（FALLBACK_CLICK）",
+                    "recognition": {
+                        "type": "OCR",
+                        "param": {
+                            "roi": [
+                                150,
+                                480,
+                                330,
+                                100
+                            ],
+                            "expected": [
+                                "海贝场",
+                                "海貝場"
+                            ],
+                            "threshold": 0.6
+                        }
+                    },
+                    "action": "Click",
+                    "target": true,
+                    "pre_delay": 500,
+                    "post_delay": 1000,
+                    "next": [
+                        "BidKingGiveUpStart",
+                        "BidKingGiveUpClickZeroRoomRetry",
+                        "BidKingGiveUpClickZeroRoomFallback"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "选择海贝场（0 入场费）"
+                    }
+                },
+                "BidKingGiveUpClickZeroRoomRetry": {
+                    "desc": "点击海贝场后仍在会场页（OCR 海贝场仍在且未识别到大厅开始匹配）时重试 OCR 识别框点击",
+                    "recognition": {
+                        "type": "OCR",
+                        "param": {
+                            "roi": [
+                                150,
+                                480,
+                                330,
+                                100
+                            ],
+                            "expected": [
+                                "海贝场",
+                                "海貝場"
+                            ],
+                            "threshold": 0.6
+                        }
+                    },
+                    "action": "Click",
+                    "target": true,
+                    "pre_delay": 300,
+                    "post_delay": 1000,
+                    "next": [
+                        "BidKingGiveUpStart",
+                        "BidKingGiveUpClickZeroRoomRetry",
+                        "BidKingGiveUpClickZeroRoomFallback"
+                    ],
+                    "max_hit": 2,
+                    "focus": {
+                        "Node.Action.Succeeded": "重试选择海贝场"
+                    }
+                },
+                "BidKingGiveUpClickZeroRoomFallback": {
+                    "desc": "选择海贝场兜底：OCR 海贝场仍在（未回大厅）时点击固定点 [310,532]（不随机；fallback_click 记录 FALLBACK_CLICK）",
+                    "recognition": {
+                        "type": "OCR",
+                        "param": {
+                            "roi": [
+                                150,
+                                480,
+                                330,
+                                100
+                            ],
+                            "expected": [
+                                "海贝场",
+                                "海貝場"
+                            ],
+                            "threshold": 0.6
+                        }
+                    },
+                    "action": {
+                        "type": "Custom",
+                        "param": {
+                            "custom_action": "fallback_click",
+                            "custom_action_param": {
+                                "action": {
+                                    "type": "Click",
+                                    "param": {
+                                        "target": [
+                                            310,
+                                            532
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "pre_delay": 300,
+                    "post_delay": 1000,
+                    "next": [
+                        "BidKingGiveUpStart",
+                        "BidKingGiveUpClickZeroRoomFallback"
+                    ],
+                    "max_hit": 2,
+                    "focus": {
+                        "Node.Action.Succeeded": "选择海贝场（兜底）"
+                    }
+                },
+                "BidKingGiveUpStart": {
+                    "desc": "OCR 开始匹配并点击识别框",
+                    "recognition": "OCR",
+                    "roi": [
+                        900,
+                        620,
+                        300,
+                        80
+                    ],
+                    "expected": [
+                        "开始匹配",
+                        "開始匹配"
+                    ],
+                    "threshold": 0.6,
+                    "action": "Click",
+                    "target": true,
+                    "post_delay": 1000,
+                    "next": [
+                        "BidKingGiveUpConfirm"
+                    ],
+                    "max_hit": 9999,
+                    "pre_wait_freezes": {
+                        "time": 300,
+                        "timeout": 3000
+                    },
+                    "focus": {
+                        "Node.Action.Succeeded": "开始匹配"
+                    }
+                },
+                "BidKingGiveUpConfirm": {
+                    "desc": "匹配确认弹窗：OCR 确认按钮并点击识别框",
+                    "recognition": {
+                        "type": "OCR",
+                        "param": {
+                            "roi": [
+                                640,
+                                445,
+                                280,
+                                65
+                            ],
+                            "expected": [
+                                "确认",
+                                "確認",
+                                "確定"
+                            ],
+                            "threshold": 0.7
+                        }
+                    },
+                    "action": "Click",
+                    "target": true,
+                    "pre_delay": 500,
+                    "post_delay": 1000,
+                    "next": [
+                        "BidKingGiveUpWait"
+                    ],
+                    "pre_wait_freezes": {
+                        "time": 300,
+                        "timeout": 3000
+                    },
+                    "focus": {
+                        "Node.Action.Succeeded": "确认匹配"
+                    }
+                },
+                "BidKingGiveUpWait": {
+                    "desc": "等待竞拍/结算/回到大厅；只放弃，不出价，不点退出客户端",
+                    "recognition": "DirectHit",
+                    "action": "DoNothing",
+                    "rate_limit": 1500,
+                    "next": [
+                        "BidKingGiveUpConfirmGiveUp",
+                        "BidKingGiveUpSkip",
+                        "BidKingGiveUpExit",
+                        "BidKingGiveUpGiveUp",
+                        "BidKingGiveUpExitGate"
+                    ],
+                    "timeout": 180000
+                },
+                "BidKingGiveUpConfirmGiveUp": {
+                    "desc": "放弃后的二次确认（如果出现）",
+                    "recognition": "OCR",
+                    "roi": [
+                        550,
+                        400,
+                        480,
+                        150
+                    ],
+                    "expected": [
+                        "确认",
+                        "確認",
+                        "確定"
+                    ],
+                    "threshold": 0.7,
+                    "action": "Click",
+                    "target": true,
+                    "post_delay": 1000,
+                    "next": [
+                        "BidKingGiveUpGiveUpWait"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "确认放弃"
+                    }
+                },
+                "BidKingGiveUpGiveUp": {
+                    "desc": "竞拍界面：OCR 当前估价确认已加载",
+                    "recognition": "OCR",
+                    "roi": [
+                        950,
+                        80,
+                        300,
+                        60
+                    ],
+                    "expected": [
+                        "当前估价",
+                        "當前估價"
+                    ],
+                    "threshold": 0.6,
+                    "action": "DoNothing",
+                    "next": [
+                        "BidKingGiveUpClickGiveUp"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "准备放弃"
+                    }
+                },
+                "BidKingGiveUpGiveUpWait": {
+                    "desc": "已点过放弃，等待结算/跳过动画/退出，不再重复点放弃",
+                    "recognition": "DirectHit",
+                    "action": "DoNothing",
+                    "rate_limit": 1500,
+                    "timeout": 180000,
+                    "next": [
+                        "BidKingGiveUpConfirmGiveUp",
+                        "BidKingGiveUpSkip",
+                        "BidKingGiveUpExit",
+                        "BidKingGiveUpExitGate"
+                    ]
+                },
+                "BidKingGiveUpSkip": {
+                    "desc": "OCR 跳过动画并点击识别框",
+                    "recognition": "OCR",
+                    "roi": [
+                        850,
+                        630,
+                        220,
+                        70
+                    ],
+                    "expected": [
+                        "跳过动画",
+                        "跳過動畫"
+                    ],
+                    "threshold": 0.7,
+                    "action": "Click",
+                    "target": true,
+                    "post_delay": 1000,
+                    "next": [
+                        "BidKingGiveUpSkipWait"
+                    ],
+                    "pre_wait_freezes": {
+                        "time": 300,
+                        "timeout": 3000
+                    },
+                    "focus": {
+                        "Node.Action.Succeeded": "跳过结算动画"
+                    }
+                },
+                "BidKingGiveUpSkipWait": {
+                    "desc": "已点过跳过动画，只等退出或回大厅，不再重复点跳过动画",
+                    "recognition": "DirectHit",
+                    "action": "DoNothing",
+                    "rate_limit": 1500,
+                    "timeout": 180000,
+                    "next": [
+                        "BidKingGiveUpConfirmGiveUp",
+                        "BidKingGiveUpExit",
+                        "BidKingGiveUpExitFallback",
+                        "BidKingGiveUpExitGate"
+                    ]
+                },
+                "BidKingGiveUpExit": {
+                    "desc": "OCR 退出结算页并点击识别框（立即回大厅，不等 100 秒）",
+                    "recognition": "OCR",
+                    "roi": [
+                        1040,
+                        630,
+                        220,
+                        70
+                    ],
+                    "expected": [
+                        "退出.*",
+                        "離開.*"
+                    ],
+                    "threshold": 0.7,
+                    "action": "Click",
+                    "target": true,
+                    "post_delay": 1000,
+                    "next": [
+                        "BidKingGiveUpExitMark"
+                    ],
+                    "pre_wait_freezes": {
+                        "time": 300,
+                        "timeout": 3000
+                    },
+                    "focus": {
+                        "Node.Action.Succeeded": "退出结算页"
+                    }
+                },
+                "BidKingGiveUpClickGiveUp": {
+                    "desc": "OCR 放弃按钮并点击识别框",
+                    "recognition": "OCR",
+                    "roi": [
+                        850,
+                        630,
+                        220,
+                        70
+                    ],
+                    "expected": [
+                        "放弃",
+                        "放棄"
+                    ],
+                    "threshold": 0.6,
+                    "action": "Click",
+                    "target": true,
+                    "pre_delay": 800,
+                    "post_delay": 1000,
+                    "next": [
+                        "BidKingGiveUpGiveUpWait"
+                    ],
+                    "pre_wait_freezes": {
+                        "time": 400,
+                        "timeout": 5000
+                    },
+                    "focus": {
+                        "Node.Action.Succeeded": "点击放弃"
+                    }
+                },
+                "BidKingGiveUpExitGate": {
+                    "desc": "大厅「开始匹配」出现时按成功退出（退出→大厅）次数计次：未达上限继续开始匹配，达到上限进入 LoopDone 结束（不再按点击入场次数计次）",
+                    "recognition": "OCR",
+                    "roi": [
+                        900,
+                        620,
+                        300,
+                        80
+                    ],
+                    "expected": [
+                        "开始匹配",
+                        "開始匹配"
+                    ],
+                    "threshold": 0.6,
+                    "action": "Custom",
+                    "custom_action": "bidking_exit_gate",
+                    "custom_action_param": {
+                        "count": 9999
+                    },
+                    "next": [
+                        "BidKingGiveUpLoopDone"
+                    ]
+                },
+                "BidKingGiveUpExitMark": {
+                    "desc": "退出按钮已点击标记（Exit/ExitFallback → 大厅后由 ExitGate 按“退出→大厅”计一次；匹配取消等未点退出的回大厅不计数）",
+                    "recognition": "DirectHit",
+                    "action": "Custom",
+                    "custom_action": "bidking_exit_mark",
+                    "next": [
+                        "BidKingGiveUpWait"
+                    ]
+                },
+                "BidKingGiveUpLoopDone": {
+                    "desc": "达到循环次数：大厅 OCR 开始匹配，结束任务",
+                    "recognition": "OCR",
+                    "roi": [
+                        900,
+                        620,
+                        300,
+                        80
+                    ],
+                    "expected": [
+                        "开始匹配",
+                        "開始匹配"
+                    ],
+                    "threshold": 0.6,
+                    "action": "StopTask",
+                    "focus": {
+                        "Node.Action.Succeeded": "达到循环次数，任务结束"
+                    }
+                },
+                "BidKingGiveUpExitFallback": {
+                    "desc": "结算第二阶段「退出」按钮兜底（OCR「退出.*」低阈值 0.5 或第二阶段独有「分享到呗果」任一命中 → 点不随机固定点 [1139,662]；第一阶段只有「跳过动画」两者均不会命中；fallback_click 记录 FALLBACK_CLICK 日志）",
+                    "recognition": {
+                        "type": "Or",
+                        "param": {
+                            "any_of": [
+                                {
+                                    "recognition": "OCR",
+                                    "roi": [
+                                        1040,
+                                        630,
+                                        220,
+                                        70
+                                    ],
+                                    "expected": [
+                                        "退出.*",
+                                        "離開.*"
+                                    ],
+                                    "threshold": 0.5
+                                },
+                                {
+                                    "recognition": "OCR",
+                                    "roi": [
+                                        55,
+                                        635,
+                                        210,
+                                        60
+                                    ],
+                                    "expected": [
+                                        "分享到呗果",
+                                        "分享到唄果",
+                                        "分享到贝果",
+                                        "分享到貝果"
+                                    ],
+                                    "threshold": 0.5
+                                }
+                            ]
+                        }
+                    },
+                    "action": {
+                        "type": "Custom",
+                        "param": {
+                            "custom_action": "fallback_click",
+                            "custom_action_param": {
+                                "action": {
+                                    "type": "Click",
+                                    "param": {
+                                        "target": [
+                                            1139,
+                                            662
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "post_delay": 1000,
+                    "next": [
+                        "BidKingGiveUpExitMark"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "退出结算页（兜底）"
+                    }
+                }
+            },
+            "option": [
+                "BidKingLoopCount"
+            ]
+        }
+    ],
+    "option": {
+        "BidKingLoopCount": {
+            "type": "input",
+            "label": "$task_bidking_giveup_loop_label",
+            "description": "$task_bidking_giveup_loop_desc",
+            "inputs": [
+                {
+                    "name": "count",
+                    "label": "$task_bidking_giveup_loop_label",
+                    "default": "9999",
+                    "pipeline_type": "int",
+                    "verify": "^[1-9]\\d*$"
+                }
+            ],
+            "pipeline_override": {
+                "BidKingGiveUpExitGate": {
+                    "custom_action_param": {
+                        "count": "{count}"
+                    }
+                }
+            }
+        }
+    }
+}

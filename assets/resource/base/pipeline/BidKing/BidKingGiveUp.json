@@ -1,0 +1,349 @@
+{
+    "BidKingGiveUpEntrance": {
+        "desc": "即刻落槌（摆烂版）入口：先切 0 入场费会场",
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "next": [
+            "[JumpBack]BidKingNavEnsureCityTycoon",
+            "BidKingGiveUpSelectRoom"
+        ],
+        "focus": {
+            "Node.Action.Succeeded": "即刻落槌（摆烂版）：开始"
+        }
+    },
+    "BidKingGiveUpSelectRoom": {
+        "desc": "大厅：OCR 开始匹配确认，固定点点定位图标打开选择会场",
+        "recognition": "OCR",
+        "roi": [
+            900,
+            620,
+            300,
+            80
+        ],
+        "expected": [
+            "开始匹配",
+            "開始匹配"
+        ],
+        "threshold": 0.6,
+        "action": "Click",
+        "target": [
+            1139,
+            393,
+            20,
+            20
+        ],
+        "pre_delay": 500,
+        "post_delay": 1000,
+        "next": [
+            "BidKingGiveUpClickZeroRoom"
+        ],
+        "focus": {
+            "Node.Action.Succeeded": "选择会场"
+        }
+    },
+    "BidKingGiveUpClickZeroRoom": {
+        "desc": "会场页：OCR 请选择一个拍卖场确认，固定点选最左侧海贝场",
+        "recognition": "OCR",
+        "roi": [
+            400,
+            580,
+            480,
+            60
+        ],
+        "expected": [
+            "请选择一个拍卖场",
+            "請選擇一個拍賣場"
+        ],
+        "threshold": 0.6,
+        "action": "Click",
+        "target": [
+            270,
+            505,
+            80,
+            55
+        ],
+        "pre_delay": 500,
+        "post_delay": 1000,
+        "next": [
+            "BidKingGiveUpStart"
+        ],
+        "focus": {
+            "Node.Action.Succeeded": "选择海贝场（0 入场费）"
+        }
+    },
+    "BidKingGiveUpStart": {
+        "desc": "OCR 开始匹配",
+        "recognition": "OCR",
+        "roi": [
+            900,
+            620,
+            300,
+            80
+        ],
+        "expected": [
+            "开始匹配",
+            "開始匹配"
+        ],
+        "threshold": 0.6,
+        "action": "Click",
+        "post_delay": 1000,
+        "next": [
+            "BidKingGiveUpConfirm"
+        ],
+        "max_hit": 9999,
+        "target": [
+            1010,
+            640,
+            120,
+            40
+        ],
+        "pre_wait_freezes": {
+            "time": 300,
+            "timeout": 3000
+        },
+        "focus": {
+            "Node.Action.Succeeded": "开始匹配"
+        }
+    },
+    "BidKingGiveUpConfirm": {
+        "desc": "匹配确认弹窗：OCR 弹窗正文，固定点确认",
+        "recognition": "OCR",
+        "roi": [
+            300,
+            300,
+            680,
+            200
+        ],
+        "expected": [
+            "匹配成功后将扣除入场费",
+            "匹配成功後將扣除入場費"
+        ],
+        "threshold": 0.6,
+        "action": "Click",
+        "target": [
+            700,
+            450,
+            145,
+            48
+        ],
+        "pre_delay": 500,
+        "post_delay": 1000,
+        "next": [
+            "BidKingGiveUpWait"
+        ],
+        "pre_wait_freezes": {
+            "time": 300,
+            "timeout": 3000
+        },
+        "focus": {
+            "Node.Action.Succeeded": "确认匹配"
+        }
+    },
+    "BidKingGiveUpWait": {
+        "desc": "等待竞拍/结算/回到大厅；只放弃，不出价，不点退出客户端",
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "rate_limit": 1500,
+        "next": [
+            "BidKingGiveUpConfirmGiveUp",
+            "BidKingGiveUpSkip",
+            "BidKingGiveUpExit",
+            "BidKingGiveUpGiveUp",
+            "BidKingGiveUpStart",
+            "BidKingGiveUpLoopDone"
+        ],
+        "timeout": 180000
+    },
+    "BidKingGiveUpConfirmGiveUp": {
+        "desc": "放弃后的二次确认（如果出现）",
+        "recognition": "OCR",
+        "roi": [
+            550,
+            400,
+            480,
+            150
+        ],
+        "expected": [
+            "确认",
+            "確認",
+            "確定"
+        ],
+        "threshold": 0.7,
+        "action": "Click",
+        "post_delay": 1000,
+        "next": [
+            "BidKingGiveUpGiveUpWait"
+        ],
+        "focus": {
+            "Node.Action.Succeeded": "确认放弃"
+        }
+    },
+    "BidKingGiveUpGiveUp": {
+        "desc": "竞拍界面：OCR 当前估价确认已加载",
+        "recognition": "OCR",
+        "roi": [
+            950,
+            80,
+            300,
+            60
+        ],
+        "expected": [
+            "当前估价",
+            "當前估價"
+        ],
+        "threshold": 0.6,
+        "action": "DoNothing",
+        "next": [
+            "BidKingGiveUpClickGiveUp"
+        ],
+        "focus": {
+            "Node.Action.Succeeded": "准备放弃"
+        }
+    },
+    "BidKingGiveUpSkip": {
+        "desc": "OCR 跳过动画",
+        "recognition": "OCR",
+        "roi": [
+            850,
+            630,
+            220,
+            70
+        ],
+        "expected": [
+            "跳过动画",
+            "跳過動畫"
+        ],
+        "threshold": 0.7,
+        "action": "Click",
+        "post_delay": 1000,
+        "next": [
+            "BidKingGiveUpSkipWait"
+        ],
+        "target": [
+            900,
+            640,
+            120,
+            45
+        ],
+        "pre_wait_freezes": {
+            "time": 300,
+            "timeout": 3000
+        },
+        "focus": {
+            "Node.Action.Succeeded": "跳过结算动画"
+        }
+    },
+    "BidKingGiveUpExit": {
+        "desc": "OCR 退出结算页（立即回大厅，不等 100 秒）",
+        "recognition": "OCR",
+        "roi": [
+            1040,
+            630,
+            220,
+            70
+        ],
+        "expected": [
+            "退出.*",
+            "離開.*"
+        ],
+        "threshold": 0.7,
+        "action": "Click",
+        "post_delay": 1000,
+        "next": [
+            "BidKingGiveUpWait"
+        ],
+        "target": [
+            1080,
+            640,
+            120,
+            45
+        ],
+        "pre_wait_freezes": {
+            "time": 300,
+            "timeout": 3000
+        },
+        "focus": {
+            "Node.Action.Succeeded": "退出结算页"
+        }
+    },
+    "BidKingGiveUpGiveUpWait": {
+        "desc": "已点过放弃，等待结算/跳过动画/退出，不再重复点放弃",
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "rate_limit": 1500,
+        "timeout": 180000,
+        "next": [
+            "BidKingGiveUpConfirmGiveUp",
+            "BidKingGiveUpSkip",
+            "BidKingGiveUpExit",
+            "BidKingGiveUpStart",
+            "BidKingGiveUpLoopDone"
+        ]
+    },
+    "BidKingGiveUpSkipWait": {
+        "desc": "已点过跳过动画，只等退出或回大厅，不再重复点跳过动画",
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "rate_limit": 1500,
+        "timeout": 180000,
+        "next": [
+            "BidKingGiveUpConfirmGiveUp",
+            "BidKingGiveUpExit",
+            "BidKingGiveUpStart",
+            "BidKingGiveUpLoopDone"
+        ]
+    },
+    "BidKingGiveUpClickGiveUp": {
+        "desc": "OCR 放弃按钮并点击识别框中心",
+        "recognition": "OCR",
+        "roi": [
+            850,
+            630,
+            220,
+            70
+        ],
+        "expected": [
+            "放弃",
+            "放棄"
+        ],
+        "threshold": 0.6,
+        "action": "Click",
+        "pre_delay": 800,
+        "post_delay": 1000,
+        "next": [
+            "BidKingGiveUpGiveUpWait"
+        ],
+        "target": [
+            890,
+            640,
+            100,
+            45
+        ],
+        "pre_wait_freezes": {
+            "time": 400,
+            "timeout": 5000
+        },
+        "focus": {
+            "Node.Action.Succeeded": "点击放弃"
+        }
+    },
+    "BidKingGiveUpLoopDone": {
+        "desc": "达到循环次数：大厅 OCR 开始匹配，结束任务",
+        "recognition": "OCR",
+        "roi": [
+            900,
+            620,
+            300,
+            80
+        ],
+        "expected": [
+            "开始匹配",
+            "開始匹配"
+        ],
+        "threshold": 0.6,
+        "action": "StopTask",
+        "focus": {
+            "Node.Action.Succeeded": "达到循环次数，任务结束"
+        }
+    }
+}

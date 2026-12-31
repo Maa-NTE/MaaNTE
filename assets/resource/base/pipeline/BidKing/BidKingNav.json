@@ -1,0 +1,217 @@
+{
+    "BidKingNavEnsureCityTycoon": {
+        "desc": "进入都市大亨后等待地图稳定",
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "max_hit": 1,
+        "next": [
+            "BidKingNavHobbiesWait"
+        ],
+        "focus": {
+            "Node.Action.Succeeded": "进入都市大亨"
+        }
+    },
+    "BidKingNavClickHobbies": {
+        "desc": "OCR 都市闲趣确认，固定点卡片中心",
+        "recognition": "OCR",
+        "roi": [
+            600,
+            240,
+            220,
+            110
+        ],
+        "expected": [
+            "都市闲趣",
+            "都市閒趣"
+        ],
+        "threshold": 0.7,
+        "action": "Click",
+        "target": [
+            620,
+            250,
+            120,
+            80
+        ],
+        "post_delay": 2000,
+        "next": [
+            "BidKingNavClickAuction",
+            "BidKingNavScrollMenu"
+        ],
+        "focus": {
+            "Node.Action.Succeeded": "进入都市闲趣"
+        }
+    },
+    "BidKingNavClickHobbiesFixed": {
+        "desc": "固定点进入都市闲趣（OCR 失败兜底；fallback_click 记录 FALLBACK_CLICK）",
+        "recognition": "And",
+        "all_of": [
+            "InCityTycoonMenu"
+        ],
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "fallback_click",
+                "custom_action_param": {
+                    "action": {
+                        "type": "Click",
+                        "param": {
+                            "target": [
+                                620,
+                                250,
+                                120,
+                                80
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "post_delay": 1000,
+        "next": [
+            "BidKingNavClickAuction",
+            "BidKingNavScrollMenu"
+        ]
+    },
+    "BidKingNavScrollMenu": {
+        "desc": "都市闲趣菜单上滑：640,530 多段拖到 640,218，看到即刻落槌就停",
+        "recognition": "OCR",
+        "roi": [
+            150,
+            40,
+            400,
+            100
+        ],
+        "expected": [
+            "都市闲趣",
+            "都市閒趣"
+        ],
+        "threshold": 0.6,
+        "action": "Custom",
+        "custom_action": "bidking_scroll_hobbies",
+        "max_hit": 10,
+        "post_delay": 500,
+        "next": [
+            "BidKingNavClickAuction",
+            "BidKingNavScrollMenu"
+        ],
+        "focus": {
+            "Node.Action.Succeeded": "滑动寻找即刻落槌"
+        }
+    },
+    "BidKingNavClickAuction": {
+        "desc": "OCR 即刻落槌",
+        "recognition": "OCR",
+        "roi": [
+            100,
+            300,
+            600,
+            350
+        ],
+        "expected": [
+            "即刻落槌",
+            "即刻落錘"
+        ],
+        "threshold": 0.7,
+        "action": "Click",
+        "post_delay": 1500,
+        "next": [
+            "BidKingNavWaitLobby"
+        ],
+        "pre_wait_freezes": {
+            "time": 300,
+            "timeout": 3000
+        },
+        "focus": {
+            "Node.Action.Succeeded": "点击即刻落槌"
+        }
+    },
+    "BidKingNavWaitLobby": {
+        "desc": "等待即刻落槌大厅出现开始匹配",
+        "recognition": "OCR",
+        "roi": [
+            900,
+            620,
+            300,
+            80
+        ],
+        "expected": [
+            "开始匹配",
+            "開始匹配"
+        ],
+        "threshold": 0.6,
+        "timeout": 30000,
+        "rate_limit": 1000,
+        "next": [
+            "BidKingNavLobbyReached"
+        ],
+        "focus": {
+            "Node.Action.Succeeded": "等待即刻落槌大厅"
+        }
+    },
+    "BidKingNavLobbyReached": {
+        "desc": "已到达即刻落槌大厅",
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "focus": {
+            "Node.Action.Succeeded": "已到达即刻落槌大厅"
+        }
+    },
+    "BidKingNavHobbiesWait": {
+        "desc": "都市大亨地图动画结束后再识别都市闲趣",
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "pre_delay": 0,
+        "post_delay": 2000,
+        "next": [
+            "BidKingNavClickHobbies",
+            "BidKingNavClickHobbiesFixed",
+            "BidKingNavGameWait",
+            "[JumpBack]SceneAnyEnterCityTycoonsMenu"
+        ],
+        "focus": {
+            "Node.Action.Succeeded": "等待都市大亨地图稳定"
+        }
+    },
+    "BidKingNavGameWait": {
+        "desc": "即刻落槌游戏进行中（竞拍/结算）：不使用右上角退出（游戏中右上角 X 不可用，仅大厅可用），原地等待回合结束回大厅",
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    {
+                        "recognition": "OCR",
+                        "roi": [950, 80, 300, 60],
+                        "expected": ["当前估价", "當前估價"],
+                        "threshold": 0.6
+                    },
+                    {
+                        "recognition": "OCR",
+                        "roi": [850, 630, 220, 70],
+                        "expected": ["放弃", "放棄", "跳过动画", "跳過動畫"],
+                        "threshold": 0.6
+                    },
+                    {
+                        "recognition": "OCR",
+                        "roi": [1050, 630, 200, 60],
+                        "expected": ["出价", "出價"],
+                        "threshold": 0.6
+                    },
+                    {
+                        "recognition": "OCR",
+                        "roi": [1040, 630, 220, 70],
+                        "expected": ["退出.*", "離開.*"],
+                        "threshold": 0.7
+                    }
+                ]
+            }
+        },
+        "action": "DoNothing",
+        "pre_delay": 0,
+        "post_delay": 1000,
+        "rate_limit": 0,
+        "next": [
+            "BidKingNavGameWait",
+            "BidKingNavHobbiesWait"
+        ]
+    }
+}
