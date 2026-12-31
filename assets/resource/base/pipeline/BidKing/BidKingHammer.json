@@ -1,0 +1,386 @@
+{
+    "BidKingHammerEntrance": {
+        "desc": "自动即刻落槌入口：导航到大厅后切 0 入场费会场",
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "next": [
+            "[JumpBack]BidKingNavEnsureCityTycoon",
+            "BidKingHammerSelectRoom"
+        ],
+        "focus": {
+            "Node.Action.Succeeded": "自动即刻落槌：开始"
+        }
+    },
+    "BidKingHammerSelectRoom": {
+        "desc": "大厅：OCR 开始匹配确认，点选择会场",
+        "recognition": "OCR",
+        "roi": [
+            900,
+            620,
+            300,
+            80
+        ],
+        "expected": [
+            "开始匹配",
+            "開始匹配"
+        ],
+        "threshold": 0.6,
+        "action": "Click",
+        "target": [
+            1139,
+            393,
+            20,
+            20
+        ],
+        "pre_delay": 500,
+        "post_delay": 1000,
+        "next": [
+            "BidKingHammerClickZeroRoom"
+        ],
+        "focus": {
+            "Node.Action.Succeeded": "选择会场"
+        }
+    },
+    "BidKingHammerClickZeroRoom": {
+        "desc": "会场页：OCR 请选择一个拍卖场，选海贝场",
+        "recognition": "OCR",
+        "roi": [
+            400,
+            580,
+            480,
+            60
+        ],
+        "expected": [
+            "请选择一个拍卖场",
+            "請選擇一個拍賣場"
+        ],
+        "threshold": 0.6,
+        "action": "Click",
+        "target": [
+            270,
+            505,
+            80,
+            55
+        ],
+        "pre_delay": 500,
+        "post_delay": 1000,
+        "next": [
+            "BidKingHammerStart"
+        ],
+        "focus": {
+            "Node.Action.Succeeded": "选择海贝场（0 入场费）"
+        }
+    },
+    "BidKingHammerStart": {
+        "desc": "OCR 开始匹配",
+        "recognition": "OCR",
+        "roi": [
+            900,
+            620,
+            300,
+            80
+        ],
+        "expected": [
+            "开始匹配",
+            "開始匹配"
+        ],
+        "threshold": 0.6,
+        "action": "Click",
+        "post_delay": 1000,
+        "next": [
+            "BidKingHammerConfirmMatch"
+        ],
+        "max_hit": 9999,
+        "target": [
+            1010,
+            640,
+            120,
+            40
+        ],
+        "pre_wait_freezes": {
+            "time": 300,
+            "timeout": 3000
+        },
+        "focus": {
+            "Node.Action.Succeeded": "开始匹配"
+        }
+    },
+    "BidKingHammerConfirmMatch": {
+        "desc": "匹配确认弹窗：OCR 正文并点确认",
+        "recognition": "OCR",
+        "roi": [
+            300,
+            300,
+            680,
+            200
+        ],
+        "expected": [
+            "匹配成功后将扣除入场费",
+            "匹配成功後將扣除入場費"
+        ],
+        "threshold": 0.6,
+        "action": "Click",
+        "target": [
+            700,
+            450,
+            145,
+            48
+        ],
+        "pre_delay": 500,
+        "post_delay": 1000,
+        "next": [
+            "BidKingHammerWait"
+        ],
+        "pre_wait_freezes": {
+            "time": 300,
+            "timeout": 3000
+        },
+        "focus": {
+            "Node.Action.Succeeded": "确认匹配"
+        }
+    },
+    "BidKingHammerWait": {
+        "desc": "自动即刻落槌：竞拍中轮询出价/结算",
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "rate_limit": 1500,
+        "timeout": 300000,
+        "focus": {
+            "Node.Action.Succeeded": "自动即刻落槌：等待出价机会"
+        },
+        "next": [
+            "BidKingHammerBidOpen",
+            "BidKingHammerSkip",
+            "BidKingHammerExit",
+            "BidKingHammerStart",
+            "BidKingHammerLoopDone"
+        ]
+    },
+    "BidKingHammerBidOpen": {
+        "desc": "OCR 出价并点开面板（按钮显示金额时本轮不再出价）",
+        "recognition": "OCR",
+        "roi": [
+            1050,
+            630,
+            200,
+            60
+        ],
+        "expected": [
+            "出价",
+            "出價"
+        ],
+        "threshold": 0.6,
+        "action": "Click",
+        "target": [
+            1080,
+            640,
+            120,
+            45
+        ],
+        "pre_wait_freezes": {
+            "time": 300,
+            "timeout": 3000
+        },
+        "post_delay": 800,
+        "next": [
+            "BidKingHammerPlaceBid"
+        ],
+        "on_error": [
+            "BidKingHammerBidWait"
+        ],
+        "focus": {
+            "Node.Action.Succeeded": "打开出价面板"
+        }
+    },
+    "BidKingHammerPlaceBid": {
+        "desc": "清空并逐位输入固定出价额，OCR 回读校验",
+        "recognition": "DirectHit",
+        "action": "Custom",
+        "custom_action": "place_bid",
+        "custom_action_param": {
+            "strategy": "fixed",
+            "strategy_param": {
+                "price": 100000
+            },
+            "debug": false
+        },
+        "on_error": [
+            "BidKingHammerBidWait"
+        ],
+        "next": [
+            "BidKingHammerConfirmBid"
+        ],
+        "focus": {
+            "Node.Action.Succeeded": "输入固定出价"
+        }
+    },
+    "BidKingHammerConfirmBid": {
+        "desc": "OCR 确认出价并点击",
+        "recognition": "OCR",
+        "roi": [
+            780,
+            610,
+            220,
+            60
+        ],
+        "expected": [
+            "确认出价",
+            "確認出價"
+        ],
+        "threshold": 0.6,
+        "action": "Click",
+        "target": [
+            820,
+            620,
+            120,
+            50
+        ],
+        "pre_wait_freezes": {
+            "time": 300,
+            "timeout": 3000
+        },
+        "post_delay": 1000,
+        "next": [
+            "BidKingHammerBidWait"
+        ],
+        "on_error": [
+            "BidKingHammerBidWait"
+        ],
+        "focus": {
+            "Node.Action.Succeeded": "确认出价"
+        }
+    },
+    "BidKingHammerBidPopup": {
+        "desc": "高价出价二次确认",
+        "recognition": "OCR",
+        "roi": [
+            550,
+            400,
+            480,
+            150
+        ],
+        "expected": [
+            "确认",
+            "確認",
+            "確定"
+        ],
+        "threshold": 0.8,
+        "action": "Click",
+        "target": [
+            700,
+            450,
+            145,
+            48
+        ],
+        "post_delay": 1000,
+        "next": [
+            "BidKingHammerBidWait"
+        ],
+        "focus": {
+            "Node.Action.Succeeded": "确认高价出价"
+        }
+    },
+    "BidKingHammerBidWait": {
+        "desc": "已出价，等待落槌/下一回合/结算；可继续出价",
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "rate_limit": 1500,
+        "timeout": 300000,
+        "focus": {
+            "Node.Action.Succeeded": "自动即刻落槌：已出价，等待落槌"
+        },
+        "next": [
+            "BidKingHammerBidPopup",
+            "BidKingHammerSkip",
+            "BidKingHammerExit",
+            "BidKingHammerBidOpen",
+            "BidKingHammerStart",
+            "BidKingHammerLoopDone"
+        ]
+    },
+    "BidKingHammerSkip": {
+        "desc": "OCR 跳过结算动画",
+        "recognition": "OCR",
+        "roi": [
+            850,
+            630,
+            220,
+            70
+        ],
+        "expected": [
+            "跳过动画",
+            "跳過動畫"
+        ],
+        "threshold": 0.7,
+        "action": "Click",
+        "post_delay": 1000,
+        "next": [
+            "BidKingHammerBidWait"
+        ],
+        "target": [
+            900,
+            640,
+            120,
+            45
+        ],
+        "pre_wait_freezes": {
+            "time": 300,
+            "timeout": 3000
+        },
+        "focus": {
+            "Node.Action.Succeeded": "跳过结算动画"
+        }
+    },
+    "BidKingHammerExit": {
+        "desc": "OCR 退出结算页",
+        "recognition": "OCR",
+        "roi": [
+            1040,
+            630,
+            220,
+            70
+        ],
+        "expected": [
+            "退出.*",
+            "離開.*"
+        ],
+        "threshold": 0.7,
+        "action": "Click",
+        "post_delay": 1000,
+        "next": [
+            "BidKingHammerWait"
+        ],
+        "target": [
+            1080,
+            640,
+            120,
+            45
+        ],
+        "pre_wait_freezes": {
+            "time": 300,
+            "timeout": 3000
+        },
+        "focus": {
+            "Node.Action.Succeeded": "退出结算页"
+        }
+    },
+    "BidKingHammerLoopDone": {
+        "desc": "达到循环次数：大厅 OCR 开始匹配，结束任务",
+        "recognition": "OCR",
+        "roi": [
+            900,
+            620,
+            300,
+            80
+        ],
+        "expected": [
+            "开始匹配",
+            "開始匹配"
+        ],
+        "threshold": 0.6,
+        "action": "StopTask",
+        "focus": {
+            "Node.Action.Succeeded": "达到循环次数，任务结束"
+        }
+    }
+}

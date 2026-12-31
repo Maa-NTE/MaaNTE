@@ -10,11 +10,9 @@
             }
         },
         "action": {
-            "type": "ClickKey",
+            "type": "Custom",
             "param": {
-                "key": [
-                    27
-                ]
+                "custom_action": "phone_menu_exit"
             }
         },
         "rate_limit": 0,

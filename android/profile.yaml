@@ -1,0 +1,50 @@
+﻿# Android port packaging recipe for MaaFwApp.
+# Paths are resolved relative to this file (android/).
+assets: pi
+
+include:
+  - interface.json
+  - logo.png
+  - resource/**
+  - agent/**
+
+exclude:
+  - resource/base/model/ocr/README.md
+  - agent/__pycache__/**
+  - "**/__pycache__/**"
+
+agent:
+  sourceDir: agent-dist
+  abi: [arm64-v8a]
+  runtimes:
+    - location: bundle
+      executable: bin/python3
+      name: MaaNTE
+      args: [-u, agent/main.py]
+      env:
+        PYTHONHOME: "{bundle}/prefix"
+        PYTHONPATH: "{bundle}/site-packages/pure.zip:{bundle}/site-packages:{bundle}/site-packages/chaquopy/lib"
+        # Keep prefix/lib out of the global search path: its LibreSSL
+        # libcrypto.so shadows the platform BoringSSL and breaks libhwui as
+        # soon as cv2 pulls in libandroid.so.  python-libs holds libpython and
+        # the *_python.so shims only (copied by build_android.py).
+        LD_LIBRARY_PATH: "{bundle}/python-libs:{bundle}/site-packages/chaquopy/lib:{nativeLibs}"
+        MAAFW_BINARY_PATH: "{nativeLibs}"
+
+app:
+  id: android
+  label: MaaNTE
+  icon: ../assets/logo.png
+
+display:
+  foreground: true
+  presets:
+    - label: 720P
+      width: 1280
+      height: 720
+      dpi: 240
+
+logs:
+  include:
+    - debug/**/*.log
+    - config/**/*.json

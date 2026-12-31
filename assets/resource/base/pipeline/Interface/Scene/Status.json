@@ -1,12 +1,80 @@
 {
     "InWorld": {
-        "desc": "在大世界界面",
+        "desc": "在大世界界面（桌面模板或 Android 血条 OCR）",
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "InWorldDesktop",
+                    "InWorldHp",
+                    "InWorldPing",
+                    "InWorldUidPing"
+                ]
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InWorldDesktop": {
+        "desc": "桌面端大世界模板",
         "recognition": {
             "type": "And",
             "param": {
                 "all_of": [
                     "EscMenuButton",
                     "TasksMenuButton"
+                ]
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InWorldHp": {
+        "desc": "大世界血条数字（Android OCR）",
+        "recognition": "OCR",
+        "roi": [580, 675, 220, 45],
+        // @i18n-skip 血条数字，无需翻译
+        "expected": ["\\d+\\s*/\\s*\\d+"],
+        "threshold": 0.3,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InWorldUid": {
+        "desc": "大世界左下角 UID（Android OCR；兼容 OCR 把 UID 误读成 VD/U1D 等）",
+        "recognition": "OCR",
+        "roi": [0, 675, 220, 45],
+        "expected": [
+            "UID",
+            "VD",
+            "U[I1lL]D",
+            "V[I1lL]D"
+        ],
+        "threshold": 0.3,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InWorldPing": {
+        "desc": "大世界左下角延迟（Android OCR）",
+        "recognition": "OCR",
+        "roi": [0, 675, 275, 45],
+        "expected": ["ms", "MS", "毫秒"],
+        "threshold": 0.3,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InWorldUidPing": {
+        "desc": "大世界左下角 UID+延迟组合（Android OCR，排除菜单）",
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "InWorldUid",
+                    "InWorldPing"
                 ]
             }
         },
@@ -54,7 +122,19 @@
         "rate_limit": 0
     },
     "InExplorationGuideMenu": {
-        "desc": "在探索指南菜单内",
+        "desc": "在探索指南菜单内（模板或 OCR）",
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "InExplorationGuideMenuTemplate",
+                    "InExplorationGuideMenuOCR"
+                ]
+            }
+        }
+    },
+    "InExplorationGuideMenuTemplate": {
+        "desc": "桌面端探索指南菜单模板",
         "recognition": {
             "type": "TemplateMatch",
             "param": {
@@ -66,10 +146,35 @@
                 ],
                 "template": "Common/Scene/SceneExplorationGuide.png"
             }
-        }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InExplorationGuideMenuOCR": {
+        "desc": "探索指南标题 OCR（Android）",
+        "recognition": "OCR",
+        "roi": [0, 0, 420, 100],
+        "expected": ["探索指南"],
+        "threshold": 0.8,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
     },
     "InBattlePassMenu": {
-        "desc": "在环期赏令菜单内（第一页）",
+        "desc": "在环期赏令菜单内（模板或 OCR）",
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "InBattlePassMenuTemplate",
+                    "InBattlePassMenuOCR"
+                ]
+            }
+        }
+    },
+    "InBattlePassMenuTemplate": {
+        "desc": "桌面端环期赏令菜单模板",
         "recognition": {
             "type": "TemplateMatch",
             "param": {
@@ -81,10 +186,35 @@
                 ],
                 "template": "Common/Scene/SceneBattlePass.png"
             }
-        }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InBattlePassMenuOCR": {
+        "desc": "环期赏令标题 OCR（Android）",
+        "recognition": "OCR",
+        "roi": [0, 0, 420, 100],
+        "expected": ["环期赏令", "環期賞令", "历练奖赏", "歷練獎賞"],
+        "threshold": 0.7,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
     },
     "InScarboroughFairMenu": {
-        "desc": "在斯卡布罗集市内",
+        "desc": "在斯卡布罗集市内（模板或 OCR）",
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "InScarboroughFairMenuTemplate",
+                    "InScarboroughFairMenuOCR"
+                ]
+            }
+        }
+    },
+    "InScarboroughFairMenuTemplate": {
+        "desc": "桌面端斯卡布罗集市菜单模板",
         "recognition": {
             "type": "TemplateMatch",
             "param": {
@@ -96,7 +226,21 @@
                 ],
                 "template": "Common/Scene/SceneScarboroughFair.png"
             }
-        }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InScarboroughFairMenuOCR": {
+        "desc": "斯卡布罗集市标题 OCR（Android）",
+        "recognition": "OCR",
+        "roi": [0, 0, 420, 100],
+        // @i18n-skip 正则/英文标题不参与翻译
+        "expected": ["斯卡布罗集市", "斯卡布羅集市", "(?i)Scarborough\\s*Fair"],
+        "threshold": 0.7,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
     },
     "InEventsMenu": {
         "desc": "在活动菜单内",
@@ -174,7 +318,19 @@
         }
     },
     "InCityTycoonMenu": {
-        "desc": "在都市大亨菜单内",
+        "desc": "在都市大亨菜单内（模板或 OCR）",
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "InCityTycoonMenuTemplate",
+                    "InCityTycoonMenuOCR"
+                ]
+            }
+        }
+    },
+    "InCityTycoonMenuTemplate": {
+        "desc": "桌面端都市大亨菜单模板",
         "recognition": {
             "type": "TemplateMatch",
             "param": {
@@ -186,7 +342,20 @@
                 ],
                 "template": "Common/Scene/SceneCityTycoon.png"
             }
-        }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "InCityTycoonMenuOCR": {
+        "desc": "都市大亨菜单 OCR（Android）",
+        "recognition": "OCR",
+        "roi": [0, 0, 1280, 200],
+        "expected": ["都市大亨"],
+        "threshold": 0.8,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
     },
     "InHethereauHobbiesMenu": {
         "desc": "在都市闲趣菜单内",
