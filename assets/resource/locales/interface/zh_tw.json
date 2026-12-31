@@ -1,4 +1,7 @@
 {
+    "task_start_game_label": "啟動遊戲",
+    "task_start_game_desc": "啟動《異環》並等待進入遊戲",
+    "controller_android_label": "安卓",
     "description": "異環小助手，由MaaFramework強力驅動！",
     "scene_check_osd_failed_focus": "<span style=\"color: red; font-weight: bold;\">螢幕存在遮擋，請嘗試關閉幀率顯示</span>",
     "contact": "GitHub 倉庫: [1bananachicken/MaaNTE](https://github.com/1bananachicken/MaaNTE/)<br>官方網站: https://maante.org/<br>QQ群: [點擊前往官網獲取](https://maante.org/zh_cn/qq-group/)或1103323319<br>Discord: https://discord.com/invite/e6mPMRYQpR",

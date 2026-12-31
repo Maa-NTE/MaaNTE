@@ -18,9 +18,8 @@ class FurnitureClaim(CustomAction):
     def run(
         self, context: Context, _argv: CustomAction.RunArg
     ) -> CustomAction.RunResult:
-        controller = context.tasker.controller
         for node_name, name, msg_key in FURNITURE_RECOG_NODES:
-            image = controller.post_screencap().wait().get()
+            image = context.tasker.controller.post_screencap().wait().get()
             result = context.run_recognition(node_name, image)
             if result and result.box:
                 roi = [result.box.x, result.box.y, result.box.w, result.box.h]
@@ -31,13 +30,20 @@ class FurnitureClaim(CustomAction):
                         "FurnitureClaim": {"roi": roi}
                     },
                 )
-                if result.hit:
-                    context.run_task(
+                if result and result.hit:
+                    task_result = context.run_task(
                         "FurnitureClaim",
                         pipeline_override={
                             "FurnitureClaim": {"roi": roi}
                         },
                     )
+                    if task_result is None or not task_result.status.succeeded:
+                        logger.warning(
+                            "furniture_claim: FurnitureClaim failed for %s (%s)",
+                            name,
+                            msg_key,
+                        )
+                        return CustomAction.RunResult(success=False)
                     PrintT(context, f"furniture.claimed.{msg_key}")
                 else:
                     logger.debug(f"识别到但无法领取 {name}")

@@ -1,0 +1,194 @@
+{
+"furniture": {
+    "FurnitureEntrance": {
+        "desc": "家具收取任务入口（Android: 房产 OCR 未命中时先等待画面稳定重试 OCR，仍失败才固定点兜底）",
+        "next": [
+            "FurnitureClickHouseProperty",
+            "FurnitureClickHousePropertyWait",
+            "FurnitureClickHousePropertyFixed",
+            "[JumpBack]SceneAnyEnterCityTycoonsMenu"
+        ]
+    },
+    "FurnitureClickHousePropertyFixed": {
+        "desc": "点击房产（Android 固定点 (375,260) 兜底，不随机；fallback_click 记录 FALLBACK_CLICK）",
+        "recognition": "And",
+        "all_of": [
+            "InCityTycoonMenu"
+        ],
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "fallback_click",
+                "custom_action_param": {
+                    "action": {
+                        "type": "Click",
+                        "param": {
+                            "target": [
+                                375,
+                                260
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "pre_wait_freezes": 200,
+        "next": [
+            "FurnitureChooseApartments"
+        ]
+    },
+    "FurnitureClickHouseProperty": {
+        "desc": "点击房产界面（Android: 放宽 ROI 覆盖完整文案，兼容 OCR 空白/噪声）",
+        "recognition": "OCR",
+        "roi": [
+            280,
+            210,
+            200,
+            110
+        ],
+        "expected": [
+            "房产",
+            "房產",
+            ".*房\\s*产.*",
+            ".*房\\s*產.*",
+            "(?i)Property",
+            "不動産",
+            "부동산"
+        ],
+        "pre_wait_freezes": 200,
+        "action": "Click",
+        "next": [
+            "FurnitureChooseApartments"
+        ]
+    },
+    "FurnitureChooseApartments": {
+        "desc": "依次选择房产（Android: 图标模板或标题 OCR 兜底）",
+        "anchor": "FurnitureApartmentsNext",
+        "pre_delay": 600,
+        "recognition": {
+            "type": "Or",
+            "param": {
+                "any_of": [
+                    "FurnitureChooseApartmentsTemplate",
+                    "FurnitureChooseApartmentsOCR"
+                ]
+            }
+        },
+        "next": [
+            "FurnitureChooseWienerApartments",
+            "FurnitureChooseEdenApartments",
+            "FurnitureChooseSkyviewHalls",
+            "FurnitureChooseGoldenCapital",
+            "FurnitureChooseTianJun",
+            "FurnitureChooseFenglinVilla",
+            "FurnitureExit"
+        ]
+    },
+    "FurnitureChooseApartmentsTemplate": {
+        "desc": "桌面端房产图标模板",
+        "recognition": "TemplateMatch",
+        "roi": [
+            4,
+            7,
+            71,
+            70
+        ],
+        "template": [
+            "Furniture/FurnitureHousePropertyIcon.png"
+        ],
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "FurnitureChooseApartmentsOCR": {
+        "desc": "房产界面标题 OCR（Android）",
+        "recognition": "OCR",
+        "roi": [
+            40,
+            15,
+            200,
+            60
+        ],
+        "expected": [
+            "房产"
+        ],
+        "threshold": 0.8,
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0
+    },
+    "FurnitureClickFurniture": {
+        "pre_delay": 2000
+    },
+    "FurnitureOverview": {
+        "roi": [
+            1080,
+            90,
+            200,
+            70
+        ]
+    },
+    "FurnitureOverviewSwipe": {
+        "desc": "OCR 点击「一键领取」（Android）",
+        "recognition": "OCR",
+        "roi": [
+            960,
+            635,
+            230,
+            75
+        ],
+        "expected": [
+            "一键领取",
+            "一鍵領取",
+            "一括受取",
+            "일괄\\s*수령",
+            "(?i)Claim\\s*All"
+        ],
+        "threshold": 0.7,
+        "action": "Click",
+        "target": true,
+        "pre_delay": 3000,
+        "post_delay": 1500,
+        "next": [
+            "FurnitureClaimAction"
+        ]
+    },
+    "FurnitureClickHousePropertyWait": {
+        "desc": "Android: 进入都市大亨菜单后 OCR 未命中房产时等待画面稳定并返回入口重试 OCR（最多 2 次），避免菜单入场动画/过渡帧直接触发固定点兜底",
+        "recognition": "And",
+        "all_of": [
+            "InCityTycoonMenu"
+        ],
+        "max_hit": 2,
+        "action": "DoNothing",
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "post_wait_freezes": {
+            "target": [
+                0,
+                0,
+                0,
+                0
+            ],
+            "time": 600,
+            "timeout": 2500
+        },
+        "next": [
+            "[Anchor]FurnitureNext"
+        ]
+    },
+    "FurnitureClaimAction": {
+        "post_wait_freezes": {
+            "target": [
+                0,
+                0,
+                0,
+                0
+            ],
+            "time": 800,
+            "timeout": 3000
+        }
+    }
+}
+}

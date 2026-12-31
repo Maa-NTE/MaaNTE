@@ -3,9 +3,10 @@
         {
             "name": "Furniture",
             "label": "$task_furniture_label",
-            "entry": "FurnitureEntrance",
+            "entry": "FurniturePlatformEntry",
             "description": "$task_furniture_desc",
             "controller": [
+                "Android",
                 "Win32-Front"
             ],
             "group": [
