@@ -6,7 +6,7 @@
     "license": "[GNU Affero General Public License v3.0 (AGPL-3.0)](https://github.com/1bananachicken/MaaNTE/blob/dev/LICENSE)",
     "welcome": "$welcome.file",
     "github": "https://github.com/1bananachicken/MaaNTE",
-    "icon": "logo.ico",
+    "icon": "logo.png",
     "version": "0.0.4",
     "mirrorchyan_rid": "MaaNTE",
     "mirrorchyan_multiplatform": true,
@@ -18,6 +18,11 @@
         "ko_kr": "resource/locales/interface/ko_kr.json"
     },
     "controller": [
+        {
+            "name": "Android",
+            "label": "$controller_android_label",
+            "type": "Adb"
+        },
         {
             "name": "Win32",
             "label": "$controller_default_label",
@@ -125,6 +130,7 @@
     "task": [],
     "import": [
         // group:Daily
+        "resource/tasks/StartGame.json",
         "resource/tasks/ClaimRewards.json",
         // group:CityTycoon
         "resource/tasks/Furniture.json",
@@ -141,6 +147,7 @@
         "resource/tasks/Volleyball.json",
         "resource/tasks/VolleyballWeekly.json",
         "resource/tasks/NewVolleyball.json",
+        "resource/tasks/BagelSpamAndroid.json",
         "resource/tasks/BagelSpam.json",
         "resource/tasks/PukaLand.json",
         // group:WorldExplore
