@@ -1,4 +1,23 @@
 {
+    "WithdrawMoneyPlatformEntry": {
+        "desc": "领取一咖舍收益任务入口（Android 自动注入平台适配 pipeline 覆盖；桌面端直接放行）",
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "apply_platform_pipeline_overrides",
+                "custom_action_param": {
+                    "profile": "withdraw_money"
+                }
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "WithdrawMoneyEntrance"
+        ]
+    },
+
     "WithdrawMoneyEntrance": {
         "desc": "领取收益入口",
         "next": [
@@ -11,21 +30,20 @@
             "type": "OCR",
             "param": {
                 "roi": [
-                    320,
-                    380,
-                    280,
-                    160
+                    473,
+                    434,
+                    123,
+                    101
                 ],
                 "expected": [
                     "一咖舍",
                     "(?i)The\\s*Cafe\\s*by\\s*Origen",
                     "壱のコーヒー",
-                    "咖舍",
-                    "舍"
+                    "咖舍"
                 ]
             }
         },
-        "action": "LongPress", //click默认模式失效
+        "action": "LongPress",
         "duration": 100,
         "next": [
             "WithdrawMoneyWithdraw"
@@ -80,7 +98,6 @@
             }
         },
         "action": "Click",
-        "post_delay": 1000,
         "next": [
             "[JumpBack]SceneClickBlankToExit",
             "[JumpBack]WithdrawMoneyEnterItemList",

@@ -113,5 +113,9 @@
     "navi.network_positioning_active": "Network positioning is active. Your character's coordinates are being sent to the online map.",
     "navi.port_unavailable": "Live map positioning could not start: port %s is unavailable and may be used by another program. Change the port in both the task settings and map settings to the same unused port (for example, 14515), then restart the task.",
     "navi.invalid_settings": "The live map positioning settings are invalid. Check the port, arrival tolerance, and sampling interval.",
-    "navi.failed": "Live map positioning failed. Please include the logs when reporting the problem."
+    "navi.failed": "Live map positioning failed. Please include the logs when reporting the problem.",
+    "withdraw.no_income": "[WithdrawMoney] No earnings to claim; reporting error and skipping task",
+    "withdraw.settling": "[WithdrawMoney] Earnings are still settling; reporting error and skipping task",
+    "withdraw.withdraw_not_found": "[WithdrawMoney] Withdraw Earnings button not found; reporting error and skipping task",
+    "withdraw.confirm_missing": "[WithdrawMoney] Confirm earnings dialog did not appear; claiming failed, reporting error and skipping task"
 }

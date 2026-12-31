@@ -113,5 +113,9 @@
     "navi.network_positioning_active": "已啟用網路定位，正在向線上地圖同步角色座標。",
     "navi.port_unavailable": "線上地圖定位啟動失敗：連接埠 %s 無法使用，可能已被其他程式占用。請將任務設定和地圖設定中的連接埠都改為同一個可用連接埠（例如 14515），然後重新啟動任務。",
     "navi.invalid_settings": "線上地圖定位設定有誤，請檢查連接埠、到達容差和取樣間隔。",
-    "navi.failed": "線上地圖定位執行失敗，請附上日誌回報問題。"
+    "navi.failed": "線上地圖定位執行失敗，請附上日誌回報問題。",
+    "withdraw.no_income": "[領取一咖舍收益] 沒有收益可以領取，報錯並跳過任務",
+    "withdraw.settling": "[領取一咖舍收益] 收益結算中，請稍後再試，報錯並跳過任務",
+    "withdraw.withdraw_not_found": "[領取一咖舍收益] 找不到「提取收益」按鈕，報錯並跳過任務",
+    "withdraw.confirm_missing": "[領取一咖舍收益] 未出現「確認收益」彈窗，收益提取失敗，報錯並跳過任務"
 }

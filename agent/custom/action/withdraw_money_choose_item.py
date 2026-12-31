@@ -5,6 +5,8 @@ from maa.custom_action import CustomAction
 from maa.context import Context
 from utils.logger import logger
 
+from .Common.utils import wait_tap_interval
+
 
 def _screencap(controller):
     job = controller.post_screencap()
@@ -32,6 +34,7 @@ def _box_to_rect(box):
 def _click_rect(controller, rect):
     cx = rect[0] + rect[2] // 2
     cy = rect[1] + rect[3] // 2
+    wait_tap_interval(cx, cy)
     controller.post_touch_move(cx, cy).wait()  # 先移动再点击，防止误滑动
     controller.post_touch_down(cx, cy).wait()
     time.sleep(0.05)  # 间隔太短概率失效

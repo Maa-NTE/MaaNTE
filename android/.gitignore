@@ -1,0 +1,26 @@
+# build-time caches and generated payloads
+.cache/
+.maafw/
+agent-dist/
+pi/
+.pi.staging/
+.build.lock
+*.log
+
+# MaaFwApp host fetched at build time (build_android.py)
+/host/
+
+# vendored host build state
+host/local.properties
+host/.gradle/
+host/.maafwversion
+host/**/build/
+host/app/src/main/jniLibs/
+
+# Python
+__pycache__/
+*.pyc
+
+# ad-hoc device probes
+scripts/test_imports*.py
+scripts/test_win.py

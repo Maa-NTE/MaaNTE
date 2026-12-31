@@ -4,7 +4,10 @@ import ctypes
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from ctypes import wintypes
+try:
+    from ctypes import wintypes
+except (ImportError, ValueError):  # wintypes is Windows-only; Android uses touch input
+    wintypes = None
 
 from maa.agent.agent_server import AgentServer
 from maa.custom_action import CustomAction
@@ -435,33 +438,38 @@ ULONG_PTR = (
 )
 
 
-class _KEYBDINPUT(ctypes.Structure):
-    _fields_ = [
-        ("wVk", wintypes.WORD),
-        ("wScan", wintypes.WORD),
-        ("dwFlags", wintypes.DWORD),
-        ("time", wintypes.DWORD),
-        ("dwExtraInfo", ULONG_PTR),
-    ]
+if wintypes is not None:
 
+    class _KEYBDINPUT(ctypes.Structure):
+        _fields_ = [
+            ("wVk", wintypes.WORD),
+            ("wScan", wintypes.WORD),
+            ("dwFlags", wintypes.DWORD),
+            ("time", wintypes.DWORD),
+            ("dwExtraInfo", ULONG_PTR),
+        ]
 
-class _MOUSEINPUT(ctypes.Structure):
-    _fields_ = [
-        ("dx", wintypes.LONG),
-        ("dy", wintypes.LONG),
-        ("mouseData", wintypes.DWORD),
-        ("dwFlags", wintypes.DWORD),
-        ("time", wintypes.DWORD),
-        ("dwExtraInfo", ULONG_PTR),
-    ]
+    class _MOUSEINPUT(ctypes.Structure):
+        _fields_ = [
+            ("dx", wintypes.LONG),
+            ("dy", wintypes.LONG),
+            ("mouseData", wintypes.DWORD),
+            ("dwFlags", wintypes.DWORD),
+            ("time", wintypes.DWORD),
+            ("dwExtraInfo", ULONG_PTR),
+        ]
 
+    class _INPUT_UNION(ctypes.Union):
+        _fields_ = [("ki", _KEYBDINPUT), ("mi", _MOUSEINPUT)]
 
-class _INPUT_UNION(ctypes.Union):
-    _fields_ = [("ki", _KEYBDINPUT), ("mi", _MOUSEINPUT)]
+    class _INPUT(ctypes.Structure):
+        _fields_ = [("type", wintypes.DWORD), ("u", _INPUT_UNION)]
 
-
-class _INPUT(ctypes.Structure):
-    _fields_ = [("type", wintypes.DWORD), ("u", _INPUT_UNION)]
+else:
+    _KEYBDINPUT = None
+    _MOUSEINPUT = None
+    _INPUT_UNION = None
+    _INPUT = None
 
 
 class DirectInputSender:
@@ -480,7 +488,7 @@ class DirectInputSender:
         self.enabled = bool(enabled)
         self.available = False
         self.user32 = None
-        if not self.enabled:
+        if not self.enabled or wintypes is None:
             return
         try:
             self.user32 = ctypes.windll.user32

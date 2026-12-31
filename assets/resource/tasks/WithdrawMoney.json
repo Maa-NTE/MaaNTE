@@ -3,13 +3,14 @@
         {
             "name": "WithdrawMoney",
             "label": "$task_withdraw_money_label",
-            "entry": "WithdrawMoneyEntrance",
+            "entry": "WithdrawMoneyPlatformEntry",
             "description": "$task_withdraw_money_desc",
             "option": [
                 "Restock",
                 "ChooseProduct"
             ],
             "controller": [
+                "Android",
                 "Win32",
                 "Win32-Front"
             ],

@@ -1,0 +1,135 @@
+{
+"withdraw_money": {
+    "WithdrawMoneyEntrance": {
+        "desc": "领取收益入口（Android: 增加固定坐标长按兜底）",
+        "next": [
+            "WithdrawMoneyClickCafe",
+            "WithdrawMoneyClickCafeFixed",
+            "[JumpBack]SceneAnyEnterCityTycoonsMenu"
+        ]
+    },
+    "WithdrawMoneyClickCafeFixed": {
+        "desc": "长按一咖舍（Android 固定坐标兜底；FALLBACK_CLICK 埋点封装，原动作 LongPress target [404,439] duration 100）",
+        "recognition": "And",
+        "all_of": [
+            "InCityTycoonMenu"
+        ],
+        "action": "Custom",
+        "custom_action": "fallback_click",
+        "custom_action_param": {
+            "action": {
+                "type": "LongPress",
+                "param": {
+                    "target": [
+                        404,
+                        439
+                    ],
+                    "duration": 100
+                }
+            }
+        },
+        "post_delay": 800,
+        "next": [
+            "WithdrawMoneyWithdraw",
+            "WithdrawMoneyClickCafeRetry"
+        ]
+    },
+    "WithdrawMoneyClickCafe": {
+        "desc": "长按一咖舍（Android: 放宽 ROI；「舍」为风格化招牌 OCR 兜底）",
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    320,
+                    380,
+                    280,
+                    160
+                ],
+                "expected": [
+                    "一咖舍",
+                    "(?i)The\\s*Cafe\\s*by\\s*Origen",
+                    "壱のコーヒー",
+                    "咖舍",
+                    "舍"
+                ]
+            }
+        },
+        "action": "LongPress",
+        "duration": 100,
+        "post_delay": 800,
+        "next": [
+            "WithdrawMoneyWithdraw",
+            "WithdrawMoneyClickCafeRetry"
+        ]
+    },
+    "WithdrawMoneyClickCafeRetry": {
+        "desc": "长按一咖舍未进入店内（仍在都市大亨地图）时重试",
+        "recognition": "And",
+        "all_of": [
+            "InCityTycoonMenu"
+        ],
+        "action": "DoNothing",
+        "pre_delay": 0,
+        "post_delay": 800,
+        "max_hit": 8,
+        "next": [
+            "WithdrawMoneyClickCafeFixed"
+        ]
+    },
+    "WithdrawMoneyWithdraw": {
+        "desc": "提取收益（Android: 自定义动作完成提取后直接退出；桌面确认收益/补货/商品列表路径不受影响）",
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    0,
+                    380,
+                    1280,
+                    340
+                ],
+                "expected": [
+                    "提取收益",
+                    "(?i)Withdraw\\s*Earnings",
+                    "収益受取",
+                    "수익 인출"
+                ],
+                "threshold": 0.8
+            }
+        },
+        "action": "Custom",
+        "custom_action": "withdraw_money_claim",
+        "next": [
+            "WithdrawMoneyExit"
+        ]
+    },
+    "确认收益": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    500,
+                    560,
+                    280,
+                    110
+                ],
+                "expected": [
+                    "确认记录",
+                    "確認記錄",
+                    "(?i)Confirm",
+                    "記録更新",
+                    "确认",
+                    "確認",
+                    "確定",
+                    "确定",
+                    "OK",
+                    "확인"
+                ]
+            }
+        },
+        "post_delay": 1000
+    },
+    "WithdrawMoneyExit": {
+        "post_delay": 1000
+    }
+}
+}

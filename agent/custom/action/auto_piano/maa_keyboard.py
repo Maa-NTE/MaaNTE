@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ctypes
+import sys
 import time
 from typing import TYPE_CHECKING
 
@@ -10,7 +11,7 @@ from utils.logger import logger
 if TYPE_CHECKING:
     from maa.controller import Controller
 
-user32 = ctypes.windll.user32
+user32 = ctypes.windll.user32 if sys.platform == "win32" else None
 WM_KEYDOWN = 0x0100
 WM_KEYUP = 0x0101
 WM_ACTIVATE = 0x0006
@@ -97,6 +98,11 @@ class MaaKeyboardBridge:
                 raise RuntimeError("Maa keyboard controller is not connected.")
             logger.info("自动演奏使用当前 Maa 控制器发送按键。")
             return
+
+        if user32 is None:
+            raise RuntimeError(
+                "Auto piano without a Maa controller is only available on Windows."
+            )
 
         for title in WINDOW_TITLES:
             hwnd = user32.FindWindowW(None, title)

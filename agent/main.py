@@ -27,6 +27,7 @@ if current_script_dir not in sys.path:
 from utils import setup_logger
 
 logger = setup_logger()
+IS_ANDROID = sys.platform == "android" or hasattr(sys, "getandroidapilevel")
 import utils.screen as screen
 
 MAAHUB_ACCENT_NAME = "custom-9e8de7d9-ab2b-4784-a082-63110b986d90"
@@ -221,8 +222,13 @@ def read_interface_version(interface_file_name="./interface.json") -> str:
 
     try:
         with open(target_path, "r", encoding="utf-8") as f:
-            interface_data = json.load(f)
-            return interface_data.get("version", "unknown")
+            raw = f.read()
+        import re as _re
+
+        raw = _re.sub(r"(?m)^\s*//.*$", "", raw)
+        raw = _re.sub(r",\s*([}\]])", r"\1", raw)
+        interface_data = json.loads(raw)
+        return interface_data.get("version", "unknown")
     except Exception:
         logger.exception(f"读取interface.json版本失败，文件路径：{target_path}")
         return "unknown"
@@ -458,6 +464,10 @@ def _check_admin_privilege():
 
 def _check_game_resolution():
     """连接控制器后检测游戏窗口分辨率"""
+    if not sys.platform.startswith("win"):
+        if IS_ANDROID:
+            screen.update_screen_size(screen.BASELINE_WIDTH, screen.BASELINE_HEIGHT)
+        return
     from utils.win32_process import find_window_by_process, get_client_size
 
     hwnd = find_window_by_process("HTGame.exe")
@@ -569,11 +579,15 @@ def main():
     if sys.platform.startswith("win"):
         _check_admin_privilege()
 
-    # 如果是Linux系统或开发模式，启动虚拟环境
-    if sys.platform.startswith("linux") or is_dev_mode:
+    # 如果是Linux系统或开发模式，启动虚拟环境；Android 使用打包内置运行时，不进入 venv
+    if not IS_ANDROID and (sys.platform.startswith("linux") or is_dev_mode):
         ensure_venv_and_relaunch_if_needed()
 
-    check_and_install_dependencies()
+    if IS_ANDROID:
+        logger.info("Android 环境：跳过 pip 依赖安装，使用打包内置运行时")
+        screen.update_screen_size(screen.BASELINE_WIDTH, screen.BASELINE_HEIGHT)
+    else:
+        check_and_install_dependencies()
 
     if is_dev_mode:
         os.chdir(Path("./assets"))
