@@ -1,5 +1,6 @@
 import math
 import os
+import sys
 import threading
 from dataclasses import dataclass
 from pathlib import Path
@@ -45,7 +46,11 @@ class AnglePredictor:
         model_path = resource_base_path() / "model/navi/pointer_model.onnx"
         self.model_path = Path(model_path)
         self.backend = self.resolve_backend(backend)
-        self.pointer_roi = [73, 60, 64, 64]
+        if sys.platform == "android":
+            # Android 小地图圆心约 (144,116)，指针图标在此附近
+            self.pointer_roi = [112, 84, 64, 64]
+        else:
+            self.pointer_roi = [73, 60, 64, 64]
         self.threshold = threshold
         self.debug = debug
 

@@ -1,4 +1,5 @@
 import math
+import sys
 import threading
 from dataclasses import dataclass
 from typing import Any
@@ -27,20 +28,35 @@ class MapLocationResult:
     camera_heading: float | None = None
 
 
+_IS_ANDROID = sys.platform == "android"
+
+
 class MapLocator:
     MAP_SIZE = (11264, 11264)  # 大地图模板尺寸
-    MINI_MAP_ROI = (28, 15, 150, 150)  # 小地图ROI
-    BUTTON_ROI = (16, 656, 31, 35)
-    MAP_CROP_SIZES = (
-        268,
-        530,
-        660,
-    )  # 大地图匹配模板尺寸（对应不同缩放级别下的小地图尺寸）
-    SEARCH_RADIUS = 256  # 邻域搜索半径
+    if _IS_ANDROID:
+        # Android 1280x720 虚拟屏：HUD 与桌面端比例不同，小地图圆心约在
+        # (144,116)，直径 150；左下聊天按钮位于 (42,652)。
+        MINI_MAP_ROI = (69, 41, 150, 150)  # 小地图ROI
+        BUTTON_ROI = (30, 640, 50, 60)
+        # 实测 150px 小地图对应大地图约 345px（桌面端为 268/530/660）。
+        MAP_CROP_SIZES = (345,)
+    else:
+        MINI_MAP_ROI = (28, 15, 150, 150)  # 小地图ROI
+        BUTTON_ROI = (16, 656, 31, 35)
+        MAP_CROP_SIZES = (
+            268,
+            530,
+            660,
+        )  # 大地图匹配模板尺寸（对应不同缩放级别下的小地图尺寸）
+    # 邻域搜索半径（大地图像素）。Android 视觉定位每帧位移很小，缩小邻域窗口可避免
+    # 小地图被追踪图标等覆盖物遮挡时匹配到远处相似街区，导致寻路突然跑偏。
+    SEARCH_RADIUS = 96 if _IS_ANDROID else 256
     GLOBAL_MIN_SCORE = 0.85  # 全局搜索的最低置信度
-    LOCAL_MIN_SCORE = 0.75  # 邻域搜索的最低置信度
+    # 邻域搜索的最低置信度；码头/海面等低纹理区域 NCC 峰值会降到 0.76 左右
+    LOCAL_MIN_SCORE = 0.70 if _IS_ANDROID else 0.75
     TELEPORT_DISTANCE = 320
-    SMOOTHING_ALPHA = 0.7  # 越小越平滑，但是响应越慢
+    # 越小越平滑，但是响应越慢；安卓视觉模式控制频率低，关闭平滑避免位置滞后
+    SMOOTHING_ALPHA = 1.0 if _IS_ANDROID else 0.7
     MIN_FILTER_PIXELS = (
         120  # 模板中至少要有这么多有效像素才进行匹配，否则直接放弃，避免误匹配
     )
@@ -294,9 +310,14 @@ class MapLocator:
         mode = result.mode  # 匹配模式（local/global/rejected）
 
         if raw_point is None:
-            self.last_center = None
-            self.smoothed_center = None
-            point = None
+            if _IS_ANDROID:
+                # 安卓没有抓包兜底：偶发低置信度时保留上次位置，下一帧继续邻域跟踪，
+                # 否则会把 last_center 清空而永远回不到全局锁定。
+                point = None
+            else:
+                self.last_center = None
+                self.smoothed_center = None
+                point = None
         elif self.smoothed_center is None or mode == "global_teleport":
             self.smoothed_center = tuple(float(value) for value in raw_point)
             point = raw_point
@@ -308,7 +329,8 @@ class MapLocator:
                 self.smoothed_center[1] * (1.0 - alpha) + raw_point[1] * alpha,
             )
             point = tuple(int(round(value)) for value in self.smoothed_center)
-        self.last_center = raw_point
+        if raw_point is not None or not _IS_ANDROID:
+            self.last_center = raw_point
 
         result = MapLocationResult(
             found=point is not None,
@@ -413,6 +435,13 @@ class MapLocator:
         polygon = None
         score = 0.0
         mode = "rejected"
+        # 只用有效地图像素（圆形区域内的暗色像素）参与匹配；玩家箭头、路线、
+        # 感叹号等彩色覆盖物在 template 中被置 0，若仍算进相关窗口会显著拉低
+        # 置信度（Android 小地图覆盖物更大，必须从 mask 中剔除）。
+        match_mask = cv2.bitwise_and(
+            template_mask,
+            np.where(template > 0, 255, 0).astype(np.uint8),
+        )
 
         if np.count_nonzero(template) >= self.MIN_FILTER_PIXELS:
             min_score = self.GLOBAL_MIN_SCORE
@@ -436,7 +465,7 @@ class MapLocator:
                 mode = "local"
 
                 response = cv2.matchTemplate(
-                    search_image, template, cv2.TM_CCORR_NORMED, mask=template_mask
+                    search_image, template, cv2.TM_CCORR_NORMED, mask=match_mask
                 )
                 response = np.nan_to_num(response, nan=-1.0, posinf=-1.0, neginf=-1.0)
                 response[(response < -1e-6) | (response > 1.0 + 1e-6)] = -1.0
@@ -464,7 +493,7 @@ class MapLocator:
                         continue
                     # 核心匹配计算
                     response = cv2.matchTemplate(
-                        region, template, cv2.TM_CCORR_NORMED, mask=template_mask
+                        region, template, cv2.TM_CCORR_NORMED, mask=match_mask
                     )
                     response = np.nan_to_num(
                         response, nan=-1.0, posinf=-1.0, neginf=-1.0
