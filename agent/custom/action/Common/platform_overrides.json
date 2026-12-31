@@ -1,1 +1,424 @@
-{}
+{
+"make_coffee_lite": {
+    "MakeCoffeeLiteRun": {
+        "desc": "Android: 失败收尾交给 MakeCoffeeLiteFail（返回失败），避免 on_error 截图节点成功导致任务被误判为完成",
+        "on_error": [
+            "MakeCoffeeLiteFail"
+        ]
+    },
+    "MakeCoffeeLiteFail": {
+        "desc": "自动做咖啡（平民版）失败收尾（保持任务失败状态，让 App 上报任务失败）",
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "coffee_fail_android"
+            }
+        },
+        "next": []
+    },
+    "AutoMakeCoffeeLiteEntrance": {
+        "desc": "Android: 选关页/柜台提示优先；否则传送到绘空町维特海默塔并沿实走路线走到一咖舍柜台",
+        "next": [
+            "MakeCoffeeLiteWaitStart",
+            "[JumpBack]MakeCoffeeEnterShop",
+            "[JumpBack]MakeCoffeeEnterShopTemplate",
+            "MakeCoffeeAndroidGotoShop",
+            "[JumpBack]SceneAnyEnterWorld"
+        ]
+    },
+    "MakeCoffeeAndroidGotoShop": {
+        "desc": "Android: 在大世界且不在柜台/选关页时，开始自动传送+寻路到一咖舍",
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "InWorld"
+                ]
+            }
+        },
+        "action": "DoNothing",
+        "next": [
+            "MakeCoffeeAndroidTeleport"
+        ]
+    },
+    "MakeCoffeeAndroidTeleport": {
+        "desc": "Android: 地图传送到绘空町·维特海默塔（一咖舍旁）",
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "map_teleport_to_point",
+                "custom_action_param": {
+                    "teleport_point_id": "huikongtingtower"
+                }
+            }
+        },
+        "next": [
+            "MakeCoffeeAndroidStartNavi"
+        ],
+        "on_error": [
+            "MakeCoffeeLiteFail"
+        ]
+    },
+    "MakeCoffeeAndroidStartNavi": {
+        "desc": "Android: 从维特海默塔落点沿实走路线（CoffeeNavigation.json）走到一咖舍柜台「店长特供」提示处",
+        "recognition": {
+            "type": "And",
+            "param": {
+                "all_of": [
+                    "InWorld"
+                ]
+            }
+        },
+        "timeout": 45000,
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "local_route_navigation",
+                "custom_action_param": {
+                    "json_path": "CoffeeNavigation",
+                    "route_name": "做咖啡路线",
+                    "segment_index": 1,
+                    "tolerance": 2.5,
+                    "angle_backend": "auto",
+                    "position_backend": "map",
+                    "debug": false,
+                    "periodic_jump": false
+                }
+            }
+        },
+        "next": [
+            "MakeCoffeeAndroidVaultCounter"
+        ],
+        "on_error": [
+            "MakeCoffeeLiteFail"
+        ]
+    },
+    "MakeCoffeeAndroidVaultCounter": {
+        "desc": "Android: 柜台外侧（客户侧）跑跳一次翻进柜台内，直到识别到「店长特供」提示",
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "coffee_vault_counter_android"
+            }
+        },
+        "next": [
+            "MakeCoffeeAndroidEnterShop"
+        ],
+        "on_error": [
+            "MakeCoffeeLiteFail"
+        ]
+    },
+    "MakeCoffeeAndroidEnterShop": {
+        "desc": "Android: 到达柜台后识别「店长特供」提示并点击进入选关页",
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    760,
+                    340,
+                    220,
+                    48
+                ],
+                "expected": [
+                    "店长特供",
+                    "店長特供",
+                    "店長精選",
+                    "(?i)Owner\\s*'\\s*s\\s*Selection",
+                    "店長スペシャル"
+                ],
+                "threshold": 0.6
+            }
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "alt_click"
+            }
+        },
+        "post_wait_freezes": 1000,
+        "next": [
+            "AutoMakeCoffeeLiteEntrance"
+        ]
+    },
+    "MakeCoffeeEnterShop": {
+        "desc": "Android: 放宽店内「店长特供」交互提示 ROI（文字框约 x788..947,y353..381，下面还有「管理店铺」不要框进来）",
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    760,
+                    340,
+                    220,
+                    48
+                ],
+                "expected": [
+                    "店长特供",
+                    "店長特供",
+                    "店長精選",
+                    "(?i)Owner\\s*'\\s*s\\s*Selection",
+                    "店長スペシャル"
+                ],
+                "threshold": 0.6
+            }
+        },
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "alt_click"
+            }
+        },
+        "post_wait_freezes": 1000
+    },
+    "MakeCoffeeLiteWaitStart": {
+        "desc": "Android: 放宽「开始营业」OCR ROI/阈值（右下按钮文字约 x1098..1190,y657..680）",
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1050,
+                    645,
+                    190,
+                    50
+                ],
+                "expected": [
+                    "开始营业",
+                    "開始營業",
+                    "(?i)Open\\s*Shop",
+                    "営業開始",
+                    "영업 개시"
+                ],
+                "threshold": 0.6
+            }
+        }
+    },
+    "MakeCoffeeStart": {
+        "desc": "Android: 放宽「开始营业」OCR ROI/阈值",
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    1050,
+                    645,
+                    190,
+                    50
+                ],
+                "expected": [
+                    "开始营业",
+                    "開始營業",
+                    "(?i)Open\\s*Shop",
+                    "営業開始",
+                    "영업 개시"
+                ],
+                "threshold": 0.6
+            }
+        }
+    },
+    "MakeCoffeeTargetCoffeeMaster": {
+        "desc": "Android: 左侧列表「新品」下移（1-1 新品练习! 文字约 x60..205,y252..282）",
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    20,
+                    230,
+                    240,
+                    60
+                ],
+                "expected": [
+                    "新品",
+                    "(?i)New\\s*Product",
+                    "新作",
+                    "신제품"
+                ],
+                "threshold": 0.6
+            }
+        }
+    },
+    "MakeCoffeeLiteDish1_SelectIngredient1": {
+        "desc": "Android: 牛角包 选料1 蓝框中心一半安全区（PC 487,656）",
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [
+                    469,
+                    647,
+                    48,
+                    36
+                ]
+            }
+        }
+    },
+    "MakeCoffeeLiteDish1_SelectIngredient2": {
+        "desc": "Android: 牛角包 选料2 蓝框中心一半安全区（PC 420,520）；后台低帧率下切片动画偏慢，拉长等待",
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [
+                    396,
+                    517,
+                    78,
+                    37
+                ]
+            }
+        },
+        "pre_delay": 1600
+    },
+    "MakeCoffeeLiteDish1_Confirm": {
+        "desc": "Android: 牛角包 确认 蓝框中心一半安全区（PC 260,425）",
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [
+                    243,
+                    417,
+                    38,
+                    36
+                ]
+            }
+        },
+        "pre_delay": 1100
+    },
+    "MakeCoffeeLiteDish2_SelectIngredient1": {
+        "desc": "Android: 小蛋糕 选料1 蓝框中心一半安全区（PC 639,644）",
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [
+                    626,
+                    641,
+                    63,
+                    48
+                ]
+            }
+        }
+    },
+    "MakeCoffeeLiteDish2_SelectIngredient2": {
+        "desc": "Android: 小蛋糕 选料2 蓝框中心一半安全区（PC 829,668）；拉长等蛋糕胚出炉",
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [
+                    808,
+                    652,
+                    88,
+                    40
+                ]
+            }
+        },
+        "pre_delay": 1400
+    },
+    "MakeCoffeeLiteDish2_Confirm": {
+        "desc": "Android: 小蛋糕 确认 蓝框中心一半安全区（PC 677,410）",
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [
+                    674,
+                    416,
+                    44,
+                    34
+                ]
+            }
+        },
+        "pre_delay": 1000
+    },
+    "MakeCoffeeLiteDish3_SelectIngredient1": {
+        "desc": "Android: 面包 选料1 蓝框中心一半安全区（PC 83,647）",
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [
+                    62,
+                    649,
+                    54,
+                    36
+                ]
+            }
+        }
+    },
+    "MakeCoffeeLiteDish3_SelectIngredient2": {
+        "desc": "Android: 面包 选料2 蓝框中心一半安全区（PC 60,513）；拉长等面包切片",
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [
+                    55,
+                    518,
+                    71,
+                    34
+                ]
+            }
+        },
+        "pre_delay": 1400
+    },
+    "MakeCoffeeLiteDish3_Confirm": {
+        "desc": "Android: 面包 确认 蓝框中心一半安全区（PC 139,425）",
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [
+                    130,
+                    418,
+                    34,
+                    38
+                ]
+            }
+        },
+        "pre_delay": 1000
+    },
+    "MakeCoffeeStar": {
+        "desc": "Android: 目标星在 x≈1179 y≈114/157/200；达标时 star.png 匹配 0.96+，未达标 ~0.70。OCR 营业额会把 45 与 100 拆成两个独立文本块且识别不到斜杠，不能做正则兜底",
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    1172,
+                    108,
+                    45,
+                    125
+                ],
+                "template": "auto_make_coffee/star.png",
+                "threshold": 0.85
+            }
+        }
+    },
+    "MakeCoffeeAndroidExitButton": {
+        "desc": "Android: 营业界面左上角退出按钮模板识别（auto_make_coffee_lite 调用；命中后点识别框中心一半安全区随机×3，未命中回退 EXIT_ROI 固定中心不随机）",
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [
+                    41,
+                    19,
+                    30,
+                    34
+                ],
+                "template": "auto_make_coffee/exit_button_android.png",
+                "threshold": 0.8
+            }
+        }
+    },
+    "MakeCoffeeClaim": {
+        "desc": "Android: 放宽「领取」OCR 阈值（挑战成功页右下按钮，文字约 x745..808,y548..572）",
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "roi": [
+                    681,
+                    539,
+                    187,
+                    38
+                ],
+                "expected": [
+                    "领取",
+                    "領取",
+                    "(?i)Claim",
+                    "受け取る",
+                    "수령"
+                ],
+                "threshold": 0.6
+            }
+        }
+    }
+}
+}

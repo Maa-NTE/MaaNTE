@@ -1,4 +1,22 @@
 {
+    "AutoMakeCoffeeLitePlatformEntry": {
+        "desc": "自动做咖啡（平民版）任务入口（Android 自动注入平台适配 pipeline 覆盖；桌面端直接放行）",
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "apply_platform_pipeline_overrides",
+                "custom_action_param": {
+                    "profile": "make_coffee_lite"
+                }
+            }
+        },
+        "pre_delay": 0,
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "AutoMakeCoffeeLiteEntrance"
+        ]
+    },
     "AutoMakeCoffeeLiteEntrance": {
         "desc": "平民版做咖啡入口",
         "next": [

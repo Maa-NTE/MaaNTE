@@ -1,7 +1,15 @@
 {
     "MakeCoffeeScrollToTop": {
         "desc": "向上滚动到顶部",
-        "action": "Scroll",
+        "action": "Custom",
+        "custom_action": "android_scroll",
+        "custom_action_param": {
+            "target": [
+            110,
+            260
+        ],
+            "dy": 2800
+        },
         "target": [
             110,
             260

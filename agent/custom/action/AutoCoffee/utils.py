@@ -24,8 +24,13 @@ def make_bread(context):
     context.run_action("MakeCoffeeLiteDish3_Confirm")
 
 
-def wait_and_claim(context, controller, check_freq=0.5):
-    """等待并点击领取按钮"""
+def wait_and_claim(context, controller, check_freq=0.5, timeout=10.0):
+    """等待并点击领取按钮；任务停止或超时返回 False。"""
+    try:
+        timeout_sec = max(0.0, float(timeout))
+    except (TypeError, ValueError):
+        timeout_sec = 10.0
+    deadline = time.monotonic() + timeout_sec
     while True:
         if context.tasker.stopping:
             return False
@@ -43,7 +48,10 @@ def wait_and_claim(context, controller, check_freq=0.5):
             )
             time.sleep(1)
             return True
-        time.sleep(check_freq)
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return False
+        time.sleep(min(check_freq, remaining))
 
 
 def press_key_f(controller):
