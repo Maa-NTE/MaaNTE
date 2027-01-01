@@ -113,5 +113,12 @@
     "navi.network_positioning_active": "Network positioning is active. Your character's coordinates are being sent to the online map.",
     "navi.port_unavailable": "Live map positioning could not start: port %s is unavailable and may be used by another program. Change the port in both the task settings and map settings to the same unused port (for example, 14515), then restart the task.",
     "navi.invalid_settings": "The live map positioning settings are invalid. Check the port, arrival tolerance, and sampling interval.",
-    "navi.failed": "Live map positioning failed. Please include the logs when reporting the problem."
+    "navi.failed": "Live map positioning failed. Please include the logs when reporting the problem.",
+    "logistics.dispatch_scan": "[Auto logistics] Scanning dispatchable orders (round %d)",
+    "logistics.dispatch_pick": "[Auto logistics] Dispatching %d-star order first",
+    "logistics.dispatch_done": "[Auto logistics] Dispatched successfully, continuing",
+    "logistics.dispatch_limit": "[Auto logistics] Simultaneous dispatch limit reached, stopping",
+    "logistics.dispatch_refresh": "[Auto logistics] No dispatchable orders, trying refresh",
+    "logistics.dispatch_finished": "[Auto logistics] Dispatch finished (%d succeeded)",
+    "logistics.dispatch_personal_only": "[Auto logistics] This order must be delivered personally before dispatching a driver; skipping it"
 }

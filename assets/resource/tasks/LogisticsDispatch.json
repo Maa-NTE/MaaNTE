@@ -1,0 +1,658 @@
+{
+    "task": [
+        {
+            "name": "LogisticsDispatch",
+            "label": "$task_logistics_dispatch_label",
+            "entry": "LogisticsDispatchEntrance",
+            "description": "$task_logistics_dispatch_desc",
+            "controller": [
+                "Android"
+            ],
+            "group": [
+                "HethereauHobbies"
+            ],
+            "pipeline_override": {
+                "LogisticsDispatchEntrance": {
+                    "desc": "自动物流派遣入口：确保回到大世界后打开都市大亨",
+                    "recognition": "DirectHit",
+                    "action": "DoNothing",
+                    "max_hit": 1,
+                    "next": [
+                        "LogisticsDispatchOpenCityTycoon",
+                        "[JumpBack]SceneAnyEnterWorld"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "自动物流派遣：开始"
+                    }
+                },
+                "LogisticsDispatchOpenCityTycoon": {
+                    "desc": "大世界按 F5 打开都市大亨，等待开场动画结束",
+                    "recognition": {
+                        "type": "And",
+                        "param": {
+                            "all_of": [
+                                "InWorld",
+                                "CityTycoonHudButton"
+                            ],
+                            "box_index": 1
+                        }
+                    },
+                    "action": "Click",
+                    "post_delay": 3500,
+                    "max_hit": 1,
+                    "next": [
+                        "LogisticsDispatchHobbiesWait"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "打开都市大亨"
+                    }
+                },
+                "LogisticsDispatchHobbiesWait": {
+                    "desc": "等待都市大亨地图稳定后进入都市闲趣",
+                    "recognition": "DirectHit",
+                    "action": "DoNothing",
+                    "pre_delay": 0,
+                    "post_delay": 2000,
+                    "next": [
+                        "LogisticsDispatchClickHobbies",
+                        "LogisticsDispatchClickHobbiesFixed"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "等待都市大亨地图稳定"
+                    }
+                },
+                "LogisticsDispatchClickHobbies": {
+                    "desc": "OCR 都市闲趣确认，点击卡片中心",
+                    "recognition": "OCR",
+                    "roi": [
+                        600,
+                        240,
+                        220,
+                        110
+                    ],
+                    "expected": [
+                        "都市闲趣",
+                        "都市閒趣"
+                    ],
+                    "threshold": 0.6,
+                    "action": "Click",
+                    "pre_wait_freezes": {
+                        "time": 600,
+                        "timeout": 6000
+                    },
+                    "post_delay": 2000,
+                    "next": [
+                        "LogisticsDispatchClickSameCityDelivery"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "进入都市闲趣"
+                    }
+                },
+                "LogisticsDispatchClickHobbiesFixed": {
+                    "desc": "已在都市大亨菜单内时固定点进入都市闲趣（OCR 失败兜底）",
+                    "recognition": "And",
+                    "all_of": [
+                        "InCityTycoonMenu"
+                    ],
+                    "action": {
+                        "type": "Custom",
+                        "param": {
+                            "custom_action": "fallback_click",
+                            "custom_action_param": {
+                                "action": {
+                                    "type": "Click",
+                                    "param": {
+                                        "target": [
+                                            680,
+                                            290
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "post_delay": 2000,
+                    "next": [
+                        "LogisticsDispatchClickSameCityDelivery"
+                    ]
+                },
+                "LogisticsDispatchClickSameCityDelivery": {
+                    "desc": "OCR 同城派送，点击卡片进入派送地图",
+                    "recognition": "OCR",
+                    "roi": [
+                        150,
+                        150,
+                        650,
+                        450
+                    ],
+                    "expected": [
+                        "同城派送",
+                        "同城派送"
+                    ],
+                    "threshold": 0.6,
+                    "action": "Click",
+                    "pre_wait_freezes": {
+                        "time": 500,
+                        "timeout": 5000
+                    },
+                    "post_delay": 2500,
+                    "next": [
+                        "LogisticsDispatchOpenManage",
+                        "LogisticsDispatchOpenManageFixed",
+                        "LogisticsDispatchSkipNoManage"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "打开同城派送"
+                    }
+                },
+                "LogisticsDispatchOpenManage": {
+                    "desc": "同城派送地图：OCR 派遣管理且按钮高亮可用（没有已派遣订单时按钮为灰色不可点）",
+                    "recognition": "And",
+                    "all_of": [
+                        {
+                            "recognition": "OCR",
+                            "roi": [
+                                60,
+                                605,
+                                270,
+                                65
+                            ],
+                            "expected": [
+                                "派遣管理",
+                                "派遣管理"
+                            ],
+                            "threshold": 0.6
+                        },
+                        {
+                            "recognition": "ColorMatch",
+                            "roi": [
+                                75,
+                                630,
+                                240,
+                                20
+                            ],
+                            "method": 4,
+                            "lower": [
+                                170,
+                                170,
+                                170
+                            ],
+                            "upper": [
+                                255,
+                                255,
+                                255
+                            ],
+                            "count": 500
+                        }
+                    ],
+                    "action": "DoNothing",
+                    "post_delay": 1800,
+                    "next": [
+                        "LogisticsDispatchOpenManageClick"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "打开派遣管理"
+                    }
+                },
+                "LogisticsDispatchOpenManageFixed": {
+                    "desc": "同城派送地图：OCR 今日派送且派遣管理按钮可用时固定点打开",
+                    "recognition": "And",
+                    "all_of": [
+                        {
+                            "recognition": "OCR",
+                            "roi": [
+                                60,
+                                75,
+                                190,
+                                50
+                            ],
+                            "expected": [
+                                "今日派送",
+                                "今日派送"
+                            ],
+                            "threshold": 0.6
+                        },
+                        {
+                            "recognition": "ColorMatch",
+                            "roi": [
+                                75,
+                                630,
+                                240,
+                                20
+                            ],
+                            "method": 4,
+                            "lower": [
+                                170,
+                                170,
+                                170
+                            ],
+                            "upper": [
+                                255,
+                                255,
+                                255
+                            ],
+                            "count": 500
+                        }
+                    ],
+                    "action": {
+                        "type": "Custom",
+                        "param": {
+                            "custom_action": "fallback_click",
+                            "custom_action_param": {
+                                "action": {
+                                    "type": "Click",
+                                    "param": {
+                                        "target": [
+                                            192,
+                                            637
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "post_delay": 1800,
+                    "next": [
+                        "LogisticsDispatchClaimAll",
+                        "LogisticsDispatchClaimAllFixed",
+                        "LogisticsDispatchAfterClaim"
+                    ]
+                },
+                "LogisticsDispatchSkipNoManage": {
+                    "desc": "派遣管理按钮不可用（没有已派遣订单）：跳过结算，直接进入自动派遣",
+                    "recognition": "DirectHit",
+                    "action": "DoNothing",
+                    "next": [
+                        "LogisticsDispatchAutoDispatch"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "没有已派遣订单，跳过派遣管理"
+                    }
+                },
+                "LogisticsDispatchClaimAll": {
+                    "desc": "派遣管理：OCR 全部结算（优先一次领取全部已完成派遣）",
+                    "recognition": "OCR",
+                    "roi": [
+                        900,
+                        585,
+                        260,
+                        75
+                    ],
+                    "expected": [
+                        "全部结算",
+                        "全部結算"
+                    ],
+                    "threshold": 0.5,
+                    "action": "Click",
+                    "post_delay": 2200,
+                    "next": [
+                        "LogisticsDispatchOrderDoneConfirm",
+                        "LogisticsDispatchAfterClaim"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "点击全部结算"
+                    }
+                },
+                "LogisticsDispatchClaimAllFixed": {
+                    "desc": "派遣管理：OCR 全部结算失败时按固定坐标点击全部结算",
+                    "recognition": "OCR",
+                    "roi": [
+                        100,
+                        90,
+                        280,
+                        70
+                    ],
+                    "expected": [
+                        "派遣管理",
+                        "派遣管理"
+                    ],
+                    "threshold": 0.6,
+                    "action": {
+                        "type": "Custom",
+                        "param": {
+                            "custom_action": "fallback_click",
+                            "custom_action_param": {
+                                "action": {
+                                    "type": "Click",
+                                    "param": {
+                                        "target": [
+                                            1035,
+                                            617
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "post_delay": 2200,
+                    "next": [
+                        "LogisticsDispatchOrderDoneConfirm",
+                        "LogisticsDispatchAfterClaim"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "点击全部结算（固定坐标）"
+                    }
+                },
+                "LogisticsDispatchOrderDoneConfirm": {
+                    "desc": "订单完成弹窗：点击确认领取奖励，支持连续多个弹窗",
+                    "recognition": "OCR",
+                    "roi": [
+                        590,
+                        570,
+                        240,
+                        60
+                    ],
+                    "expected": [
+                        "确认",
+                        "確認",
+                        "确定",
+                        "確定"
+                    ],
+                    "threshold": 0.6,
+                    "action": "Click",
+                    "post_delay": 2200,
+                    "next": [
+                        "LogisticsDispatchOrderDoneConfirm",
+                        "LogisticsDispatchAfterClaim"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "确认订单完成"
+                    }
+                },
+                "LogisticsDispatchAfterClaim": {
+                    "desc": "结算后关闭派遣管理，然后自动派遣司机",
+                    "recognition": "DirectHit",
+                    "action": "DoNothing",
+                    "next": [
+                        "LogisticsDispatchCloseManage",
+                        "LogisticsDispatchAutoDispatch"
+                    ]
+                },
+                "LogisticsDispatchCloseManage": {
+                    "desc": "关闭派遣管理面板（OCR 派遣管理标题 + OCR 右上角 ×）",
+                    "recognition": {
+                        "type": "And",
+                        "param": {
+                            "all_of": [
+                                {
+                                    "recognition": {
+                                        "type": "OCR",
+                                        "param": {
+                                            "roi": [
+                                                100,
+                                                90,
+                                                280,
+                                                70
+                                            ],
+                                            "expected": [
+                                                "派遣管理",
+                                                "派遣管理"
+                                            ],
+                                            "threshold": 0.6
+                                        }
+                                    }
+                                },
+                                "LogisticsDispatchCloseX"
+                            ],
+                            "box_index": 1
+                        }
+                    },
+                    "action": "Click",
+                    "target": true,
+                    "post_delay": 1500,
+                    "next": [
+                        "LogisticsDispatchAfterClaim"
+                    ]
+                },
+                "LogisticsDispatchAutoDispatch": {
+                    "desc": "按订单星数从高到低自动派遣司机；没有可派遣订单时尝试刷新",
+                    "recognition": "DirectHit",
+                    "action": {
+                        "type": "Custom",
+                        "param": {
+                            "custom_action": "logistics_auto_dispatch"
+                        }
+                    },
+                    "next": [
+                        "LogisticsDispatchMapExit"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "自动派遣司机完成"
+                    }
+                },
+                "LogisticsDispatchRefreshAvailable": {
+                    "desc": "刷新按钮可用检测（按钮高亮背景）",
+                    "recognition": {
+                        "type": "ColorMatch",
+                        "param": {
+                            "roi": [
+                                75,
+                                555,
+                                245,
+                                25
+                            ],
+                            "method": 4,
+                            "lower": [
+                                170,
+                                170,
+                                170
+                            ],
+                            "upper": [
+                                255,
+                                255,
+                                255
+                            ],
+                            "count": 500
+                        }
+                    },
+                    "action": "DoNothing"
+                },
+                "LogisticsDispatchDriverPickerOpen": {
+                    "desc": "司机选择面板 OCR 确认",
+                    "recognition": "OCR",
+                    "roi": [
+                        40,
+                        70,
+                        390,
+                        70
+                    ],
+                    "expected": [
+                        "司机列表",
+                        "司機列表"
+                    ],
+                    "threshold": 0.5,
+                    "action": "DoNothing"
+                },
+                "LogisticsDispatchOrderDispatched": {
+                    "desc": "派遣结果确认：右侧订单面板底部出现「派遣中」",
+                    "recognition": "OCR",
+                    "roi": [
+                        880,
+                        560,
+                        340,
+                        100
+                    ],
+                    "expected": [
+                        "派遣中",
+                        "派遣中"
+                    ],
+                    "threshold": 0.5,
+                    "action": "DoNothing"
+                },
+                "LogisticsDispatchLimitToast": {
+                    "desc": "同时派遣数量已达上限提示 OCR",
+                    "recognition": "OCR",
+                    "roi": [
+                        350,
+                        335,
+                        580,
+                        50
+                    ],
+                    "expected": [
+                        "同时派遣数量已达上限",
+                        "同時派遣數量已達上限"
+                    ],
+                    "threshold": 0.5,
+                    "action": "DoNothing"
+                },
+                "LogisticsDispatchPersonalOnlyToast": {
+                    "desc": "当前订单需亲自派送后才可派遣司机提示 OCR",
+                    "recognition": "OCR",
+                    "roi": [
+                        350,
+                        320,
+                        580,
+                        90
+                    ],
+                    "expected": [
+                        "需亲自派送",
+                        "需親自派送",
+                        "亲自派送后才可派遣司机",
+                        "親自派送後才可派遣司機"
+                    ],
+                    "threshold": 0.5,
+                    "action": "DoNothing"
+                },
+                "LogisticsDispatchMapExit": {
+                    "desc": "退出同城派送地图/大地图回大世界",
+                    "recognition": "DirectHit",
+                    "action": "DoNothing",
+                    "next": [
+                        "LogisticsDispatchExitSameCityMap",
+                        "LogisticsDispatchExitMainMap",
+                        "LogisticsDispatchMapExited"
+                    ]
+                },
+                "LogisticsDispatchExitSameCityMap": {
+                    "desc": "同城派送地图：OCR 今日派送标题 + OCR 右上角 × 退出",
+                    "recognition": {
+                        "type": "And",
+                        "param": {
+                            "all_of": [
+                                {
+                                    "recognition": {
+                                        "type": "OCR",
+                                        "param": {
+                                            "roi": [
+                                                60,
+                                                75,
+                                                190,
+                                                50
+                                            ],
+                                            "expected": [
+                                                "今日派送",
+                                                "今日派送"
+                                            ],
+                                            "threshold": 0.6
+                                        }
+                                    }
+                                },
+                                "LogisticsDispatchCloseX"
+                            ],
+                            "box_index": 1
+                        }
+                    },
+                    "action": "Click",
+                    "target": true,
+                    "post_delay": 1500,
+                    "next": [
+                        "LogisticsDispatchMapExit"
+                    ]
+                },
+                "LogisticsDispatchExitMainMap": {
+                    "desc": "大地图界面：OCR 异象委托标题 + OCR 右上角 × 回大世界",
+                    "recognition": {
+                        "type": "And",
+                        "param": {
+                            "all_of": [
+                                {
+                                    "recognition": {
+                                        "type": "OCR",
+                                        "param": {
+                                            "roi": [
+                                                1115,
+                                                640,
+                                                150,
+                                                50
+                                            ],
+                                            "expected": [
+                                                "异象委托",
+                                                "異象委託"
+                                            ],
+                                            "threshold": 0.5
+                                        }
+                                    }
+                                },
+                                "LogisticsDispatchCloseX"
+                            ],
+                            "box_index": 1
+                        }
+                    },
+                    "action": "Click",
+                    "target": true,
+                    "post_delay": 1500,
+                    "next": [
+                        "LogisticsDispatchMapExit"
+                    ]
+                },
+                "LogisticsDispatchMapExited": {
+                    "desc": "已回到大世界，自动物流派遣完成",
+                    "recognition": "DirectHit",
+                    "action": "DoNothing",
+                    "focus": {
+                        "Node.Action.Succeeded": "自动物流派遣：完成"
+                    }
+                },
+                "LogisticsDispatchOpenManageClick": {
+                    "desc": "同城派送地图：OCR 派遣管理并点击 OCR 识别框",
+                    "recognition": "OCR",
+                    "roi": [
+                        60,
+                        605,
+                        270,
+                        65
+                    ],
+                    "expected": [
+                        "派遣管理",
+                        "派遣管理"
+                    ],
+                    "threshold": 0.6,
+                    "action": "Click",
+                    "post_delay": 1800,
+                    "next": [
+                        "LogisticsDispatchClaimAll",
+                        "LogisticsDispatchClaimAllFixed",
+                        "LogisticsDispatchAfterClaim"
+                    ],
+                    "focus": {
+                        "Node.Action.Succeeded": "打开派遣管理"
+                    }
+                },
+                "LogisticsDispatchCloseX": {
+                    "desc": "Android: 物流/地图界面右上角关闭按钮 ×（OCR）",
+                    "recognition": {
+                        "type": "OCR",
+                        "param": {
+                            "roi": [
+                                1150,
+                                0,
+                                130,
+                                100
+                            ],
+                            "expected": [
+                                "×",
+                                "✕",
+                                "✖",
+                                "╳",
+                                "^\\s*[xX]\\s*$",
+                                "关闭",
+                                "關閉"
+                            ],
+                            "threshold": 0.3
+                        }
+                    }
+                }
+            }
+        }
+    ]
+}

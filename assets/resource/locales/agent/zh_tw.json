@@ -113,5 +113,12 @@
     "navi.network_positioning_active": "已啟用網路定位，正在向線上地圖同步角色座標。",
     "navi.port_unavailable": "線上地圖定位啟動失敗：連接埠 %s 無法使用，可能已被其他程式占用。請將任務設定和地圖設定中的連接埠都改為同一個可用連接埠（例如 14515），然後重新啟動任務。",
     "navi.invalid_settings": "線上地圖定位設定有誤，請檢查連接埠、到達容差和取樣間隔。",
-    "navi.failed": "線上地圖定位執行失敗，請附上日誌回報問題。"
+    "navi.failed": "線上地圖定位執行失敗，請附上日誌回報問題。",
+    "logistics.dispatch_scan": "[自動物流派遣] 掃描可派遣訂單（第 %d 輪）",
+    "logistics.dispatch_pick": "[自動物流派遣] 優先派遣 %d 星訂單",
+    "logistics.dispatch_done": "[自動物流派遣] 派遣成功，繼續下一單",
+    "logistics.dispatch_limit": "[自動物流派遣] 同時派遣數量已達上限，停止派遣",
+    "logistics.dispatch_refresh": "[自動物流派遣] 沒有可派遣訂單，嘗試刷新",
+    "logistics.dispatch_finished": "[自動物流派遣] 自動派遣結束（成功 %d 單）",
+    "logistics.dispatch_personal_only": "[自動物流派遣] 目前訂單需親自派送後才可派遣司機，跳過該訂單"
 }

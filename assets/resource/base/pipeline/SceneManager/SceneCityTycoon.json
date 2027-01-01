@@ -2,16 +2,17 @@
     "__ScenePrivateWorldEnterCityTycoon": {
         "desc": "从大世界界面进入都市大亨",
         "pre_delay": 0,
-        "recognition": "And",
-        "all_of": [
-            "InWorld"
-        ],
-        "action": {
-            "type": "ClickKey",
+        "recognition": {
+            "type": "And",
             "param": {
-                "key": 116 // F5
+                "all_of": [
+                    "InWorld",
+                    "CityTycoonHudButton"
+                ],
+                "box_index": 1
             }
         },
+        "action": "Click",
         "post_wait_freezes": {
             "target": [
                 0,

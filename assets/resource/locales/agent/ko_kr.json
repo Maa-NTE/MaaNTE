@@ -113,5 +113,12 @@
     "navi.network_positioning_active": "네트워크 위치 확인이 활성화되었습니다. 캐릭터 좌표를 온라인 지도에 전송하고 있습니다.",
     "navi.port_unavailable": "온라인 지도 위치 표시를 시작할 수 없습니다. 포트 %s을(를) 사용할 수 없으며 다른 프로그램이 사용 중일 수 있습니다. 작업 설정과 지도 설정의 포트를 동일한 사용 가능한 포트(예: 14515)로 변경한 후 작업을 다시 시작하세요.",
     "navi.invalid_settings": "온라인 지도 위치 표시 설정이 올바르지 않습니다. 포트, 도착 허용 범위, 샘플링 간격을 확인하세요.",
-    "navi.failed": "온라인 지도 위치 표시에 오류가 발생했습니다. 문제를 신고할 때 로그를 첨부해 주세요."
+    "navi.failed": "온라인 지도 위치 표시에 오류가 발생했습니다. 문제를 신고할 때 로그를 첨부해 주세요.",
+    "logistics.dispatch_scan": "[물류 파견 자동화] 파견 가능한 주문 스캔(%d회차)",
+    "logistics.dispatch_pick": "[물류 파견 자동화] %d성 주문 우선 파견",
+    "logistics.dispatch_done": "[물류 파견 자동화] 파견 성공, 다음 주문 계속",
+    "logistics.dispatch_limit": "[물류 파견 자동화] 동시 파견 한도 도달, 중지",
+    "logistics.dispatch_refresh": "[물류 파견 자동화] 파견 가능한 주문 없음, 새로고침 시도",
+    "logistics.dispatch_finished": "[물류 파견 자동화] 자동 파견 종료(성공 %d건)",
+    "logistics.dispatch_personal_only": "[물류 파견 자동화] 이 주문은 직접 배송해야만 기사를 파견할 수 있습니다. 건너뜁니다"
 }
